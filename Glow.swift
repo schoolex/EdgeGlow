@@ -514,9 +514,16 @@ class Glow: NSObject, NSApplicationDelegate, SCStreamOutput, SCStreamDelegate {
       dirty = true
     }
     previous = blend(previous, target, elapsed: dt)
-    let data = layout.ranges(
-      previous, corner: prefs.integer(forKey: "corner"), reverse: prefs.bool(forKey: "reverse"),
-      brightness: prefs.double(forKey: "brightness"))
+    let data: [UInt8]
+    if let pattern, pattern != .breathe {
+      data = patternRanges(
+        previous, brightness: prefs.double(forKey: "brightness"),
+        reverse: prefs.bool(forKey: "reverse"))
+    } else {
+      data = layout.ranges(
+        previous, corner: prefs.integer(forKey: "corner"), reverse: prefs.bool(forKey: "reverse"),
+        brightness: prefs.double(forKey: "brightness"))
+    }
     guard data != last || start - lastSuccess >= 1 else {
       schedule()
       return

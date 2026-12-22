@@ -144,3 +144,22 @@ enum Pattern: Int, CaseIterable {
     return result
   }
 }
+
+// Animated patterns use one HID report. Leave screen capture at full resolution.
+func patternRanges(_ colors: [Double], brightness: Double, reverse: Bool) -> [UInt8] {
+  let count = colors.count / 3
+  let sections = min(11, count)
+  var result: [UInt8] = []
+  for section in 0..<sections {
+    let start = section * count / sections
+    let end = (section + 1) * count / sections
+    let centre = (start + end) / 2
+    let index = reverse ? count - 1 - centre : centre
+    result.append(UInt8(start + 1))
+    for channel in 0..<3 {
+      result.append(UInt8(clamping: Int((colors[index * 3 + channel] * brightness).rounded())))
+    }
+    result.append(UInt8(end))
+  }
+  return result
+}

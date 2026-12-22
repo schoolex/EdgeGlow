@@ -64,7 +64,7 @@ Choose **Screen Sync** to follow the display again. **Turn Off** pauses the ligh
 
 ## Patterns
 
-Open **Patterns** in the menu bar. Choose **Rainbow Wave** for a moving spectrum, **Breathe** for a gentle fade, or **Light Trail** for a moving point with a fading tail. Breathe and Light Trail use the colour you pick under **Patterns → Choose Colour…**.
+Open **Patterns** in the menu bar. Moving effects use 11 groups across the strip at up to 30 updates per second, so each update fits in one USB message. Screen Sync retains independent control of every LED. Choose **Rainbow Wave** for a moving spectrum, **Breathe** for a gentle fade, or **Light Trail** for a moving point with a fading tail. Breathe and Light Trail use the colour you pick under **Patterns → Choose Colour…**.
 
 ### Make a custom wave
 

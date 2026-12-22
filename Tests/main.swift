@@ -85,3 +85,15 @@ for pattern in Pattern.allCases {
   }
 }
 print("All patterns and custom wave passed")
+for reverse in [true, false] {
+  let data = patternRanges(
+    (0..<92).flatMap { [Double($0), 0.0, 255.0] }, brightness: 1, reverse: reverse)
+  precondition(screenPacket(data, sequence: 1).count == 64)
+  var next = 1
+  for j in stride(from: 0, to: data.count, by: 5) {
+    precondition(Int(data[j]) == next && Int(data[j + 4]) >= next)
+    next = Int(data[j + 4]) + 1
+  }
+  precondition(next == 93)
+}
+print("Single-report pattern coverage passed")

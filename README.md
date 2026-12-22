@@ -2,7 +2,7 @@
 
 # EdgeGlow
 
-**An open-source macOS alternative to Robobloq’s SyncLight app.** Match the lights behind your monitor to the colours along the screen edges, or pick a steady colour for your desk.
+**An open-source macOS alternative to Robobloq’s SyncLight app.** Match the lights behind your monitor to the colours along the screen edges, pick a steady colour for your desk, or create a moving pattern.
 
 EdgeGlow runs in the menu bar. It talks directly to the strip over USB. It needs no account, cloud service or manufacturer software.
 
@@ -61,6 +61,20 @@ EdgeGlow reads a 192 × 108 image at the display's available rate. It samples a 
 Choose **Manual Colour…** to stop screen capture and set the whole strip to one colour. Use the Mac colour wheel, choose one of eight presets or adjust brightness. Close the picker to keep the colour. EdgeGlow remembers the mode, colour and brightness across launches.
 
 Choose **Screen Sync** to follow the display again. **Turn Off** pauses the lights. EdgeGlow also sends an off command when the displays sleep or the app quits.
+
+## Patterns
+
+Open **Patterns** in the menu bar. Choose **Rainbow Wave** for a moving spectrum, **Breathe** for a gentle fade, or **Light Trail** for a moving point with a fading tail. Breathe and Light Trail use the colour you pick under **Patterns → Choose Colour…**.
+
+### Make a custom wave
+
+1. Select **Patterns → Choose Colour…** and pick your first colour.
+2. Click **Patterns → Add Colour to Wave**.
+3. Pick another colour and add it the same way. You can save up to eight colours.
+4. Choose **Patterns → Custom Wave**. EdgeGlow blends between the colours in sequence and loops back to the first.
+5. Select **Slow**, **Medium** or **Fast** for a 12, 6 or 2.5 second cycle. Use **Reverse Motion** to change direction.
+
+**Clear Wave Colours** resets the palette. With fewer than two colours saved, Custom Wave fades between the current picker colour and black. The pattern, speed, direction and palette persist after you quit. Patterns work without screen capture.
 
 ## Privacy
 

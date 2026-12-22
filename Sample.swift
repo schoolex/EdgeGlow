@@ -85,8 +85,8 @@ struct Layout {
 struct FrameClock {
   static let interval = 1.0 / 60
   var lastStart: Double?
-  func delay(at now: Double) -> Double {
-    max(0, (lastStart.map { $0 + Self.interval } ?? now) - now)
+  func delay(at now: Double, interval: Double = Self.interval) -> Double {
+    max(0, (lastStart.map { $0 + interval } ?? now) - now)
   }
   mutating func advance(at now: Double) -> Double {
     defer { lastStart = now }
@@ -100,5 +100,47 @@ func blend(_ from: [Double], _ to: [Double], elapsed: Double) -> [Double] {
   return zip(from, to).map { old, new in
     let delta = (old - new) * weight
     return abs(delta) < 0.5 ? new : new + delta
+  }
+}
+
+enum Pattern: Int, CaseIterable {
+  case rainbow = 20
+  case breathe, trail, palette
+  var title: String {
+    switch self {
+    case .rainbow: return "Rainbow Wave"
+    case .breathe: return "Breathe"
+    case .trail: return "Light Trail"
+    case .palette: return "Custom Wave"
+    }
+  }
+
+  func colors(count: Int, phase: Double, base: [Double], palette: [[Double]]) -> [Double] {
+    let stops = palette.count >= 2 ? palette : [base, [0, 0, 0]]
+    var result = [Double]()
+    result.reserveCapacity(count * 3)
+    for i in 0..<count {
+      let position = phase - Double(i) / Double(count)
+      let u = position - floor(position)
+      switch self {
+      case .rainbow:
+        for offset in [0.0, 1.0 / 3, 2.0 / 3] {
+          result.append(255 * max(0, min(1, abs(u - offset - round(u - offset)) * -6 + 2)))
+        }
+      case .breathe:
+        let level = 0.55 - 0.45 * cos(phase * 2 * .pi)
+        result += base.map { $0 * level }
+      case .trail:
+        let level = exp(-9 * u)
+        result += base.map { $0 * level }
+      case .palette:
+        let x = u * Double(stops.count)
+        let a = min(Int(x), stops.count - 1)
+        let b = (a + 1) % stops.count
+        let t = x - Double(a)
+        for k in 0..<3 { result.append(stops[a][k] * (1 - t) + stops[b][k] * t) }
+      }
+    }
+    return result
   }
 }

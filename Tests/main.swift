@@ -72,3 +72,16 @@ precondition(
   })
 precondition(attempts == 4)
 print("All corners, timing, smoothing and retry limits passed")
+
+let red = [255.0, 0, 0]
+let blue = [0.0, 0, 255]
+for pattern in Pattern.allCases {
+  for phase in [-0.5, 0.0, 0.25, 0.5, 0.99999] {
+    let result = pattern.colors(count: 92, phase: phase, base: red, palette: [red, blue])
+    precondition(result.count == 276 && result.allSatisfy { (0...255).contains($0) })
+    if pattern == .palette && phase == 0 {
+      precondition(result.prefix(3) == red[...] && result[138...140] == blue[...])
+    }
+  }
+}
+print("All patterns and custom wave passed")

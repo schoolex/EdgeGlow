@@ -8,6 +8,8 @@ glow.prefs.register(defaults: ["brightness": 0.65, "corner": 3])
 glow.prefs.set(0.65, forKey: "brightness")
 glow.prefs.set(false, forKey: "manual")
 func run(_ t: Double) { RunLoop.main.run(until: Date().addingTimeInterval(t)) }
+glow.prefs.removeObject(forKey: "pattern")
+glow.prefs.removeObject(forKey: "palette")
 glow.strip.connect()
 run(0.5)
 precondition(glow.strip.count == 92)
@@ -45,6 +47,25 @@ if CommandLine.arguments.contains("--preview"), let v = picker.contentView {
   try! b.representation(using: .png, properties: [:])!.write(
     to: URL(fileURLWithPath: "/tmp/edge-panel.png"))
 }
+for index in [2, 6] {
+  buttons[index].performClick(nil)
+  item.tag = 35
+  glow.choose(item)
+}
+precondition(glow.palette.count == 2)
+for effect in Pattern.allCases {
+  item.tag = effect.rawValue
+  glow.choose(item)
+  run(0.5)
+  let first = glow.last
+  run(0.45)
+  print(effect.title, glow.last.count / 5, "ranges")
+  precondition(!first.isEmpty && first != glow.last && glow.failures == 0 && glow.stream == nil)
+}
+item.tag = 6
+glow.choose(item)
+run(0.25)
+precondition(glow.pattern == nil && glow.last.count == 5)
 glow.stop()
 glow.strip.drain()
 print("Manual test passed")

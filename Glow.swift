@@ -60,7 +60,7 @@ class Glow: NSObject, NSApplicationDelegate, SCStreamOutput, SCStreamDelegate {
     NSLog(
       "EdgeGlow login enabled: %@ (status %ld)", login.status == .enabled ? "yes" : "no",
       login.status.rawValue)
-    prefs.register(defaults: ["brightness": 0.65, "corner": 3])
+    prefs.register(defaults: ["brightness": 0.65, "corner": 3, "speed": 1])
     bar.button?.image =
       NSImage(systemSymbolName: "lightstrip.2", accessibilityDescription: "EdgeGlow")
       ?? NSImage(systemSymbolName: "sun.max", accessibilityDescription: "EdgeGlow")
@@ -82,6 +82,13 @@ class Glow: NSObject, NSApplicationDelegate, SCStreamOutput, SCStreamDelegate {
     source.resume()
     tick()
     if !manual && !CGPreflightScreenCaptureAccess() { _ = CGRequestScreenCaptureAccess() }
+  }
+  var pattern: Pattern? { Pattern(rawValue: prefs.integer(forKey: "pattern")) }
+  var phase = 0.0
+  var palette: [[Double]] { prefs.array(forKey: "palette") as? [[Double]] ?? [] }
+  var baseRGB: [Double] {
+    let c = fixedColor
+    return [c.redComponent * 255, c.greenComponent * 255, c.blueComponent * 255]
   }
   var manual: Bool { prefs.bool(forKey: "manual") }
   var panelSlider: NSSlider?
@@ -117,7 +124,7 @@ class Glow: NSObject, NSApplicationDelegate, SCStreamOutput, SCStreamDelegate {
     let panel = NSColorPanel.shared
     panel.showsAlpha = false
     panel.isContinuous = true
-    panel.title = "EdgeGlow · Manual Colour"
+    panel.title = "EdgeGlow · Colour"
     panel.mode = .wheel
     panel.color = fixedColor
     panel.setTarget(self)
@@ -168,7 +175,28 @@ class Glow: NSObject, NSApplicationDelegate, SCStreamOutput, SCStreamDelegate {
     item("EdgeGlow · " + status)
     if strip.count > 0 { item("\(strip.inches)″ SyncLight · \(strip.count) LEDs") }
     item("Screen Sync", 5, !manual)
-    item("Manual Colour…", 6, manual)
+    item("Manual Colour…", 6, manual && pattern == nil)
+    let patterns = NSMenu(title: "Patterns")
+    let parent = m.addItem(withTitle: "Patterns", action: nil, keyEquivalent: "")
+    parent.submenu = patterns
+    parent.state = pattern == nil ? .off : .on
+    func option(_ title: String, _ tag: Int, _ checked: Bool = false) {
+      let entry = patterns.addItem(
+        withTitle: title, action: #selector(choose(_:)), keyEquivalent: "")
+      entry.target = self
+      entry.tag = tag
+      entry.state = checked ? .on : .off
+    }
+    for effect in Pattern.allCases { option(effect.title, effect.rawValue, pattern == effect) }
+    patterns.addItem(.separator())
+    for (index, title) in ["Slow", "Medium", "Fast"].enumerated() {
+      option(title, 30 + index, prefs.integer(forKey: "speed") == index)
+    }
+    option("Reverse Motion", 33, prefs.bool(forKey: "backwards"))
+    patterns.addItem(.separator())
+    option("Choose Colour…", 34)
+    if palette.count < 8 { option("Add Colour to Wave (\(palette.count)/8)", 35) }
+    if !palette.isEmpty { option("Clear Wave Colours", 36) }
     if !manual && !CGPreflightScreenCaptureAccess() { item("Allow Screen Recording…", 1) }
     item(enabled ? "Turn Off" : "Turn On", 0)
     m.addItem(.separator())
@@ -225,13 +253,15 @@ class Glow: NSObject, NSApplicationDelegate, SCStreamOutput, SCStreamDelegate {
     case 4: NSApp.terminate(nil)
     case 5:
       if manual { NSColorPanel.shared.orderOut(nil) }
+      prefs.removeObject(forKey: "pattern")
       prefs.set(false, forKey: "manual")
       enabled = true
       restart()
       if !CGPreflightScreenCaptureAccess() { _ = CGRequestScreenCaptureAccess() }
       return
     case 6:
-      if !manual || !enabled {
+      if !manual || !enabled || pattern != nil {
+        prefs.removeObject(forKey: "pattern")
         prefs.set(true, forKey: "manual")
         enabled = true
         restart()
@@ -251,6 +281,24 @@ class Glow: NSObject, NSApplicationDelegate, SCStreamOutput, SCStreamDelegate {
       } catch { NSAlert(error: error).runModal() }
       menu()
       return
+    case 20...23:
+      prefs.set(a.tag, forKey: "pattern")
+      prefs.set(true, forKey: "manual")
+      enabled = true
+      restart()
+      return
+    case 30...32: prefs.set(a.tag - 30, forKey: "speed")
+    case 33: prefs.set(!prefs.bool(forKey: "backwards"), forKey: "backwards")
+    case 34:
+      if !manual || !enabled {
+        prefs.set(true, forKey: "manual")
+        enabled = true
+        restart()
+      }
+      showPicker()
+      return
+    case 35: prefs.set(Array((palette + [baseRGB]).prefix(8)), forKey: "palette")
+    case 36: prefs.removeObject(forKey: "palette")
     case 10...13: prefs.set(a.tag - 10, forKey: "corner")
     default:
       prefs.set(a.title, forKey: "screen")
@@ -289,7 +337,10 @@ class Glow: NSObject, NSApplicationDelegate, SCStreamOutput, SCStreamDelegate {
       self.activity = nil
     }
     sending = false
-    if strip.count > 0 { strip.off() }
+    if strip.count > 0 {
+      strip.off()
+      clock.lastStart = now
+    }
   }
   func applicationWillTerminate(_ notification: Notification) {
     stop()
@@ -320,7 +371,11 @@ class Glow: NSObject, NSApplicationDelegate, SCStreamOutput, SCStreamDelegate {
     } else if !(10...254).contains(strip.count) {
       status = "Check USB or quit SyncLight"
     } else if manual {
-      status = "Manual colour"
+      status = pattern?.title ?? "Manual colour"
+      if pattern != nil && activity == nil {
+        activity = ProcessInfo.processInfo.beginActivity(
+          options: [.userInitiatedAllowingIdleSystemSleep], reason: "Animating light strip")
+      }
       if target.isEmpty { displayColor() }
       if old != status || bar.menu == nil { menu() }
       return
@@ -426,6 +481,7 @@ class Glow: NSObject, NSApplicationDelegate, SCStreamOutput, SCStreamDelegate {
     schedule()
   }
 
+  var outputInterval: Double { pattern == nil ? FrameClock.interval : 1.0 / 30 }
   func schedule() {
     guard !sending, pending == nil, !target.isEmpty, dirty || previous != target else { return }
     let token = generation
@@ -435,7 +491,8 @@ class Glow: NSObject, NSApplicationDelegate, SCStreamOutput, SCStreamDelegate {
       self.flush()
     }
     pending = work
-    DispatchQueue.main.asyncAfter(deadline: .now() + clock.delay(at: now), execute: work)
+    DispatchQueue.main.asyncAfter(
+      deadline: .now() + clock.delay(at: now, interval: outputInterval), execute: work)
   }
 
   func flush() {
@@ -443,12 +500,19 @@ class Glow: NSObject, NSApplicationDelegate, SCStreamOutput, SCStreamDelegate {
       return
     }
     let start = now
-    guard clock.delay(at: start) == 0 else {
+    guard clock.delay(at: start, interval: outputInterval) == 0 else {
       schedule()
       return
     }
     dirty = false
     let dt = min(clock.advance(at: start), start - transitionStart)
+    if let pattern, manual {
+      let period = [12.0, 6.0, 2.5][prefs.integer(forKey: "speed")]
+      phase = (phase + (prefs.bool(forKey: "backwards") ? -dt : dt) / period).truncatingRemainder(
+        dividingBy: 1)
+      target = pattern.colors(count: layout.count, phase: phase, base: baseRGB, palette: palette)
+      dirty = true
+    }
     previous = blend(previous, target, elapsed: dt)
     let data = layout.ranges(
       previous, corner: prefs.integer(forKey: "corner"), reverse: prefs.bool(forKey: "reverse"),

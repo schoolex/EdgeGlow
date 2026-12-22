@@ -7,8 +7,21 @@ final class Strip {
   var seq: UInt8 = 0
   var count = 92
   let inches = 27
+  var isOff = false
+  var needsWake = true
+  var power: Strip { self }
+  var unresponsive = false
+  var reachable = true
   func connect() {}
-  func off() {}
+  func blank() {
+    isOff = false
+    needsWake = false
+  }
+  func off() {
+    isOff = reachable
+    unresponsive = !reachable
+    needsWake = true
+  }
   func drain() { writer.sync {} }
 }
 func screenPacket(_ data: [UInt8], sequence: UInt8) -> [UInt8] { data }

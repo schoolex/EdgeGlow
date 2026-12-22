@@ -12,7 +12,16 @@ class Glow: NSObject, NSApplicationDelegate, SCStreamOutput, SCStreamDelegate {
     didSet { if status != oldValue { NSLog("EdgeGlow status %@", status) } }
   }
   var enabled = true
-  var sleeping = false
+  // Sleep notifications act immediately; polling the displays covers any that are missed.
+  var sleepNotified = false
+  var screensDark = false
+  var sleeping: Bool { sleepNotified || screensDark }
+  var displaysAsleep: () -> Bool = {
+    var ids = [CGDirectDisplayID](repeating: 0, count: 16)
+    var count: UInt32 = 0
+    guard CGGetOnlineDisplayList(16, &ids, &count) == .success else { return false }
+    return ids.prefix(Int(count)).allSatisfy { CGDisplayIsAsleep($0) != 0 }
+  }
   var layout = Layout(count: 92, three: false)
   var sending = false
   var clock = FrameClock()
@@ -71,6 +80,10 @@ class Glow: NSObject, NSApplicationDelegate, SCStreamOutput, SCStreamDelegate {
       object: nil)
     center.addObserver(
       self, selector: #selector(wake), name: NSWorkspace.screensDidWakeNotification, object: nil)
+    center.addObserver(
+      self, selector: #selector(systemSleep), name: NSWorkspace.willSleepNotification, object: nil)
+    center.addObserver(
+      self, selector: #selector(wake), name: NSWorkspace.didWakeNotification, object: nil)
     NotificationCenter.default.addObserver(
       self, selector: #selector(restart), name: NSApplication.didChangeScreenParametersNotification,
       object: nil)
@@ -337,21 +350,28 @@ class Glow: NSObject, NSApplicationDelegate, SCStreamOutput, SCStreamDelegate {
       self.activity = nil
     }
     sending = false
-    if strip.count > 0 {
+    if !enabled || sleeping {
       strip.off()
+    } else if strip.count > 0 {
+      strip.blank()
       clock.lastStart = now
     }
   }
   func applicationWillTerminate(_ notification: Notification) {
+    enabled = false
     stop()
     strip.drain()
   }
   @objc func sleepNow() {
-    sleeping = true
+    sleepNotified = true
     restart()
   }
+  @objc func systemSleep() {
+    sleepNow()
+    strip.drain()  // Finish the power-off before macOS suspends USB.
+  }
   @objc func wake() {
-    sleeping = false
+    sleepNotified = false
     restart()
   }
   @objc func restart() {
@@ -360,6 +380,12 @@ class Glow: NSObject, NSApplicationDelegate, SCStreamOutput, SCStreamDelegate {
     tick()
   }
   func tick() {
+    let dark = displaysAsleep()
+    if dark != screensDark {
+      screensDark = dark
+      if !dark { sleepNotified = false }
+      stop()
+    }
     let old = status
     strip.connect()
     if stream != nil || (manual && enabled && !sleeping) {
@@ -367,7 +393,16 @@ class Glow: NSObject, NSApplicationDelegate, SCStreamOutput, SCStreamDelegate {
       if now - lastSuccess >= 1 { output() }
     }
     if !enabled || sleeping {
-      status = "Off"
+      strip.off()  // Retries after a failed write or a reconnection.
+      if strip.power.isOff {
+        status = "Off"
+      } else if strip.device == nil {
+        status = "Off · strip disconnected"
+      } else {
+        status = strip.unresponsive ? "Not responding · replug strip" : "Turning off…"
+      }
+    } else if strip.unresponsive && strip.count == 0 {
+      status = "Not responding · replug strip"
     } else if !(10...254).contains(strip.count) {
       status = "Check USB or quit SyncLight"
     } else if manual {
@@ -529,6 +564,7 @@ class Glow: NSObject, NSApplicationDelegate, SCStreamOutput, SCStreamDelegate {
       return
     }
     sending = true
+    if strip.power.needsWake { strip.blank() }
     let token = generation
     strip.seq = strip.seq % 254 + 1
     let packet = screenPacket(data, sequence: strip.seq)

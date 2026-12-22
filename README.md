@@ -14,11 +14,11 @@ To check your strip, open **System Information → USB** and look for those IDs.
 
 ## Download
 
-**[Download EdgeGlow 1.4 for macOS](https://github.com/schoolex/EdgeGlow/releases/download/v1.4/EdgeGlow-1.4-macOS.zip)** · macOS 14+ · Apple silicon and Intel
+**[Download EdgeGlow 1.5 for macOS](https://github.com/schoolex/EdgeGlow/releases/download/v1.5/EdgeGlow-1.5-macOS.zip)** · macOS 14+ · Apple silicon and Intel
 
 Open the ZIP, drag EdgeGlow to Applications, quit Robobloq SyncLight and launch EdgeGlow. Look for its icon in the menu bar. The Intel build has not been tested on an Intel Mac.
 
-This build is ad hoc signed. Apple has not notarized it. If macOS blocks the first launch and you trust the download, use **System Settings → Privacy & Security → Open Anyway**. See the [release notes and checksum](https://github.com/schoolex/EdgeGlow/releases/tag/v1.4).
+This build is ad hoc signed. Apple has not notarized it. If macOS blocks the first launch and you trust the download, use **System Settings → Privacy & Security → Open Anyway**. See the [release notes and checksum](https://github.com/schoolex/EdgeGlow/releases/tag/v1.5).
 
 ## Install from source
 
@@ -60,7 +60,9 @@ EdgeGlow reads a 192 × 108 image at the display's available rate. It samples a 
 
 Choose **Manual Colour…** to stop screen capture and set the whole strip to one colour. Use the Mac colour wheel, choose one of eight presets or adjust brightness. Close the picker to keep the colour. EdgeGlow remembers the mode, colour and brightness across launches.
 
-Choose **Screen Sync** to follow the display again. **Turn Off** pauses the lights. EdgeGlow also sends an off command when the displays sleep or the app quits.
+Choose **Screen Sync** to follow the display again. **Turn Off** stops capture and patterns, then powers the LEDs off. EdgeGlow retries until the controller accepts the command, and turns the strip off again if you reconnect it while EdgeGlow is off. It also powers the LEDs off when the app quits.
+
+The lights turn off automatically when all your Mac’s displays sleep or the Mac itself sleeps, in every mode. They come back when a display wakes, unless you chose **Turn Off**.
 
 ## Patterns
 
@@ -83,6 +85,7 @@ Screen Sync processes the selected display in memory. EdgeGlow does not record a
 ## Troubleshooting
 
 - **Check USB or quit SyncLight** — Quit any other light controller, check the USB IDs and reconnect the strip to a data-capable port.
+- **Not responding · replug strip** — The controller has stopped accepting USB commands, so the lights can stay on after Turn Off. Unplug the strip, wait a few seconds and plug it back in.
 - **Colours appear on the wrong edge** — Check the selected display, starting corner, direction and number of sides. Edge lengths are estimated for a 16:9 display.
 - **Screen access is on but sync does not start** — Quit EdgeGlow, remove its old entry from Screen Recording settings, then reopen the app and approve the new request. A rebuild with a different signature can require fresh approval.
 - **No window appeared** — EdgeGlow lives in the menu bar. Open Manual Colour from there to see the picker.

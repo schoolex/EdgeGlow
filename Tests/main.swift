@@ -73,6 +73,22 @@ precondition(
 precondition(attempts == 4)
 print("All corners, timing, smoothing and retry limits passed")
 
+var power = Power()
+let failed = power.beginOff()!
+precondition(power.beginOff() == nil)
+power.finishOff(failed, ok: false)
+precondition(!power.isOff)
+let retried = power.beginOff()!
+power.finishOff(retried, ok: true)
+precondition(power.isOff && power.needsWake && power.beginOff() == nil)
+power.deviceChanged()
+precondition(!power.isOff && power.needsWake)
+let stale = power.beginOff()!
+power.wake()
+power.finishOff(stale, ok: true)
+precondition(!power.isOff && !power.needsWake)
+print("Power-off retry, reconnection and wake passed")
+
 let red = [255.0, 0, 0]
 let blue = [0.0, 0, 255]
 for pattern in Pattern.allCases {

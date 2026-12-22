@@ -66,6 +66,39 @@ item.tag = 6
 glow.choose(item)
 run(0.25)
 precondition(glow.pattern == nil && glow.last.count == 5)
+item.tag = 0
+glow.choose(item)
+run(0.3)
+glow.tick()
+precondition(glow.status == "Off" && glow.strip.power.isOff && glow.target.isEmpty)
+glow.choose(item)
+run(0.3)
+precondition(glow.enabled && !glow.strip.power.isOff && glow.last.count == 5)
+func expectOff(_ off: Bool) {
+  run(0.3)
+  glow.tick()
+  run(0.2)
+  precondition(glow.enabled && glow.strip.power.isOff == off && glow.last.isEmpty == off)
+}
+glow.displaysAsleep = { false }
+glow.tick()
+glow.sleepNow()
+expectOff(true)
+glow.wake()
+expectOff(false)
+glow.displaysAsleep = { true }  // No sleep notification arrives.
+glow.tick()
+expectOff(true)
+glow.wake()  // The Mac wakes while its displays stay dark.
+expectOff(true)
+glow.displaysAsleep = { false }
+glow.tick()
+expectOff(false)
+glow.systemSleep()
+expectOff(true)
+glow.wake()
+expectOff(false)
+glow.enabled = false
 glow.stop()
 glow.strip.drain()
 print("Manual test passed")

@@ -1,0 +1,74 @@
+import Foundation
+
+let pitch = 800
+var pixels = [UInt8](repeating: 0, count: pitch * 108)
+for y in 0..<108 {
+  for x in 0..<192 {
+    let i = y * pitch + x * 4
+    pixels[i] = 7
+    pixels[i + 1] = UInt8(y)
+    pixels[i + 2] = UInt8(x)
+  }
+}
+for three in [false, true] {
+  let layout = Layout(count: 92, three: three)
+  let colors = layout.sample(pixels, pitch)
+  precondition(colors.count == 276)
+  if !three { precondition(layout.starts == [0, 29, 46, 75]) }
+  for reverse in [false, true] {
+    for corner in 0..<4 {
+      let bytes = layout.ranges(colors, corner: corner, reverse: reverse, brightness: 1)
+      precondition(bytes.count == 460)
+      var seen = Set<Int>()
+      for i in 0..<92 {
+        let j = 5 * i
+        precondition(bytes[j] == i + 1 && bytes[j + 4] == i + 1 && bytes[j + 3] == 7)
+        seen.insert(Int(bytes[j + 1]) * 256 + Int(bytes[j + 2]))
+      }
+      precondition(seen.count == 92)
+      if corner == 3 && !reverse {
+        precondition(bytes[1] == 4 && bytes[2] == (three ? 98 : 97))
+        precondition(bytes[6] == 4 && bytes[7] < bytes[2])
+      }
+      let packet = screenPacket(bytes, sequence: 1)
+      precondition(packet.count == 512 && packet.prefix(6) == [83, 67, 1, 211, 1, 128])
+      precondition(
+        packet[466] == packet.prefix(466).reduce(0, &+)
+          && packet.dropFirst(467).allSatisfy { $0 == 0 })
+    }
+  }
+  let solid = layout.ranges(
+    Array(repeating: 100, count: 276), corner: 0, reverse: false, brightness: 0.5)
+  precondition(solid == [1, 50, 50, 50, 92])
+}
+print("92 independent samples, orientation, brightness, packet and compression passed")
+for reverse in [false, true] {
+  let layout = Layout(count: 92, three: false)
+  let labels = (0..<92).flatMap { [Double($0), 0.0, 0.0] }
+  for (corner, first) in [0, 29, 46, 75].enumerated() {
+    let data = layout.ranges(labels, corner: corner, reverse: reverse, brightness: 1)
+    for i in 0..<92 {
+      precondition(Int(data[5 * i + 1]) == (first + (reverse ? 91 - i : i)) % 92)
+    }
+  }
+}
+var clock = FrameClock()
+_ = clock.advance(at: 1)
+precondition(clock.delay(at: 1.020) == 0 && clock.delay(at: 1.002) > 0.014)
+let half = blend([0], [255], elapsed: 0.010)
+precondition(
+  abs(blend(half, [255], elapsed: 0.010)[0] - blend([0], [255], elapsed: 0.020)[0]) < 0.00001)
+var attempts = 0
+precondition(
+  retryFrame {
+    attempts += 1
+    return attempts == 2
+  })
+precondition(attempts == 2)
+precondition(
+  !retryFrame {
+    attempts += 1
+    return false
+  })
+precondition(attempts == 4)
+print("All corners, timing, smoothing and retry limits passed")

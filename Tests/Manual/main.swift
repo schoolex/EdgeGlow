@@ -1,0 +1,50 @@
+import Cocoa
+
+let app = NSApplication.shared
+app.setActivationPolicy(.accessory)
+app.finishLaunching()
+let glow = Glow()
+glow.prefs.register(defaults: ["brightness": 0.65, "corner": 3])
+glow.prefs.set(0.65, forKey: "brightness")
+glow.prefs.set(false, forKey: "manual")
+func run(_ t: Double) { RunLoop.main.run(until: Date().addingTimeInterval(t)) }
+glow.strip.connect()
+run(0.5)
+precondition(glow.strip.count == 92)
+let item = NSMenuItem()
+item.tag = 6
+glow.choose(item)
+run(0.4)
+let picker = NSColorPanel.shared
+let buttons = picker.accessoryView!.subviews.compactMap { $0 as? NSButton }
+precondition(buttons.count == 8)
+for index in [2, 6, 0] {
+  buttons[index].performClick(nil)
+  run(0.25)
+  print("Preset", index, glow.last)
+  precondition(glow.last.count == 5 && glow.last[4] == 92)
+  if index == 2 { precondition(glow.last[1] > 150 && glow.last[3] == 0) }
+  if index == 6 { precondition(glow.last[3] > 150 && glow.last[1] == 0) }
+}
+let slider = glow.panelSlider!
+slider.doubleValue = 0.35
+glow.adjust(slider)
+run(0.3)
+precondition(glow.last[1] == 89)
+precondition(glow.stream == nil && glow.manual && glow.failures == 0)
+if CommandLine.arguments.contains("--preview"), let v = picker.contentView {
+  let b = v.bitmapImageRepForCachingDisplay(in: v.bounds)!
+  let ctx = NSGraphicsContext(bitmapImageRep: b)!
+  NSGraphicsContext.saveGraphicsState()
+  NSGraphicsContext.current = ctx
+  (v.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+    ? NSColor(white: 0.16, alpha: 1) : .white).setFill()
+  v.bounds.fill()
+  v.displayIgnoringOpacity(v.bounds, in: ctx)
+  NSGraphicsContext.restoreGraphicsState()
+  try! b.representation(using: .png, properties: [:])!.write(
+    to: URL(fileURLWithPath: "/tmp/edge-panel.png"))
+}
+glow.stop()
+glow.strip.drain()
+print("Manual test passed")

@@ -1,0 +1,6 @@
+.DS_Store
+.codex/
+.local-build
+EdgeGlow-menu.png
+.build/
+*.dSYM/

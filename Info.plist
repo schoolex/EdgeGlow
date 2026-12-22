@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>EdgeGlow</string>
+<key>CFBundleIdentifier</key><string>io.github.schoolex.EdgeGlow</string>
+<key>CFBundleIconFile</key><string>EdgeGlow.icns</string>
+<key>CFBundleName</key><string>EdgeGlow</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>4</string>
+<key>CFBundleShortVersionString</key><string>1.3</string>
+<key>LSUIElement</key><true/>
+</dict></plist>

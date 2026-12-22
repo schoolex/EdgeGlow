@@ -1,0 +1,99 @@
+<p align="center"><img src="Assets/EdgeGlow.png" width="132" alt="EdgeGlow icon"></p>
+
+# EdgeGlow
+
+**An open-source macOS alternative to Robobloq’s SyncLight app.** Match the lights behind your monitor to the colours along the screen edges, or pick a steady colour for your desk.
+
+EdgeGlow runs in the menu bar. It talks directly to the strip over USB. It needs no account, cloud service or manufacturer software.
+
+## Is my strip supported?
+
+Tested with a **Robobloq SyncLight USB HID controller** on a 27-inch, 16:9 display with 92 LEDs and firmware 1.9.6. The controller identifies itself as ROBOBLOQ USBHID with vendor ID `0x1A86` and product ID `0xFE07`.
+
+To check your strip, open **System Information → USB** and look for those IDs. Strips that only get power from USB, Bluetooth strips and USB serial controllers are unsupported. Other firmware and LED counts are unverified.
+
+## Install from source
+
+You need macOS 14 or later, a recent Swift compiler and write access to Applications. Development and hardware tests ran on an Apple silicon Mac. This repository provides source builds. There is no notarized installer.
+
+1. Quit the manufacturer's SyncLight app. Disable its login item if it starts automatically. Only one app should control the strip.
+2. Install Apple's Command Line Tools with `xcode-select --install` if needed.
+3. In Terminal, run the following commands. The script runs the hardware-free tests, builds the app, replaces any existing copy in Applications and starts EdgeGlow.
+
+```sh
+git clone https://github.com/schoolex/EdgeGlow.git
+cd EdgeGlow
+./script/build_and_run.sh --verify
+```
+
+4. Click the light icon in the menu bar. Choose **Screen Sync** or **Manual Colour…**.
+5. For automatic startup, select **Open at Login** in the menu. To turn it off, select it again.
+
+## Screen Sync
+
+Allow EdgeGlow under **System Settings → Privacy & Security → Screen & System Audio Recording** (called **Screen Recording** on some versions). Quit and reopen EdgeGlow if macOS asks.
+
+Choose the monitor and set the USB corner **as you face the screen**. Leave **Counterclockwise** unchecked for clockwise installations. For a strip that covers only the left, top and right edges, enable **Three sides · no bottom** and select the starting side.
+
+On a four-sided 92-LED strip starting at the bottom left and running clockwise, the mapping is:
+
+| Edge | LEDs | Direction |
+| --- | --- | --- |
+| Left | 1–17 | Up |
+| Top | 18–46 | Right |
+| Right | 47–63 | Down |
+| Bottom | 64–92 | Left |
+
+EdgeGlow reads a 192 × 108 image at the display's available rate. It samples a separate region for each LED, smooths changes over time and sends up to 60 updates per second. Adjacent LEDs with identical colours share a command. Actual speed depends on screen changes and USB throughput.
+
+## Manual Colour
+
+<img src="Assets/Manual.png" width="266" alt="The Mac colour wheel with eight preset colours and a brightness slider">
+
+Choose **Manual Colour…** to stop screen capture and set the whole strip to one colour. Use the Mac colour wheel, choose one of eight presets or adjust brightness. Close the picker to keep the colour. EdgeGlow remembers the mode, colour and brightness across launches.
+
+Choose **Screen Sync** to follow the display again. **Turn Off** pauses the lights. EdgeGlow also sends an off command when the displays sleep or the app quits.
+
+## Privacy
+
+Screen Sync processes the selected display in memory. EdgeGlow does not record audio, save screenshots or send screen contents over a network. The strip receives colour commands over USB. Manual mode works without screen recording access. On first launch you can decline the screen recording prompt and select Manual Colour.
+
+## Troubleshooting
+
+- **Check USB or quit SyncLight** — Quit any other light controller, check the USB IDs and reconnect the strip to a data-capable port.
+- **Colours appear on the wrong edge** — Check the selected display, starting corner, direction and number of sides. Edge lengths are estimated for a 16:9 display.
+- **Screen access is on but sync does not start** — Quit EdgeGlow, remove its old entry from Screen Recording settings, then reopen the app and approve the new request. A rebuild with a different signature can require fresh approval.
+- **No window appeared** — EdgeGlow lives in the menu bar. Open Manual Colour from there to see the picker.
+
+## Updates, signing and removal
+
+Run `git pull --ff-only` followed by `./script/build_and_run.sh --verify` to update. Local builds use ad hoc signing by default. To reuse a signing identity already in your Keychain, set `EDGEGLOW_SIGN_IDENTITY` to its name before building.
+
+To uninstall, disable Open at Login, quit EdgeGlow and move EdgeGlow from Applications to the Trash. You can also remove its screen recording permission.
+
+## Development
+
+Run `./build.sh --check` to test and compile without installing or stopping the running app. The build uses Swift, AppKit, ScreenCaptureKit, IOKit and ServiceManagement. No external package dependencies are required.
+
+Optional hardware tests change the lights. Quit EdgeGlow and SyncLight before running them. They assume a 92-LED controller.
+
+```sh
+swiftc Tests/Manual/main.swift Glow.swift Sample.swift Strip.swift -o /tmp/edge-manual
+/tmp/edge-manual
+swiftc -O Tests/Integration/main.swift Glow.swift Sample.swift Strip.swift -o /tmp/edge-integration
+/tmp/edge-integration
+swiftc -O Tests/Speed/main.swift Strip.swift -o /tmp/edge-speed
+/tmp/edge-speed
+```
+
+The speed test measures completed USB writes. It cannot measure visible LED refresh. To test live capture, run EdgeGlow and use `swift Tests/Live/main.swift` to show moving colour bands on the primary display for 22 seconds.
+
+Bug reports and pull requests are welcome. Include macOS version, USB IDs, LED count, mounting direction and steps to reproduce. Omit serial numbers and private screen content.
+
+## Credits and licence
+
+Independent project. Robobloq does not sponsor or endorse EdgeGlow. SyncLight and Robobloq belong to their respective owners.
+
+USB protocol references include the [OpenDX protocol notes](https://github.com/ayhamo/OpenDX/blob/main/DX-Light-protocol.md) and [Jake Build's SyncLight driver](https://github.com/jakebuild/synclight).
+
+[MIT licence](LICENSE)

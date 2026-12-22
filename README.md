@@ -12,6 +12,14 @@ Tested with a **Robobloq SyncLight USB HID controller** on a 27-inch, 16:9 displ
 
 To check your strip, open **System Information → USB** and look for those IDs. Strips that only get power from USB, Bluetooth strips and USB serial controllers are unsupported. Other firmware and LED counts are unverified.
 
+## Download
+
+**[Download EdgeGlow 1.3 for macOS](https://github.com/schoolex/EdgeGlow/releases/download/v1.3/EdgeGlow-1.3-macOS.zip)** · macOS 14+ · Apple silicon and Intel
+
+Open the ZIP, drag EdgeGlow to Applications, quit Robobloq SyncLight and launch EdgeGlow. Look for its icon in the menu bar. The Intel build has not been tested on an Intel Mac.
+
+This build is ad hoc signed. Apple has not notarized it. If macOS blocks the first launch and you trust the download, use **System Settings → Privacy & Security → Open Anyway**. See the [release notes and checksum](https://github.com/schoolex/EdgeGlow/releases/tag/v1.3).
+
 ## Install from source
 
 You need macOS 14 or later, a recent Swift compiler and write access to Applications. Development and hardware tests ran on an Apple silicon Mac. This repository provides source builds. There is no notarized installer.

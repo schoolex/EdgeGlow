@@ -34,14 +34,20 @@ cd EdgeGlow
 ./script/build_and_run.sh --verify
 ```
 
-4. Click the light icon in the menu bar. Choose **Screen Sync**, **Manual Colour…** or **Patterns**.
-5. For automatic startup, select **Open at Login** in the menu. To turn it off, select it again.
+4. Click the light icon in the menu bar. Choose **Screen**, **Colour** or **Pattern**.
+5. For automatic startup, open **Strip Setup…** and turn on **Open at login**.
+
+## The panel
+
+<img src="Assets/Panel.png" width="320" alt="The EdgeGlow panel with a live light preview, mode buttons, colour field, presets and brightness">
+
+The picture at the top shows the colours EdgeGlow is sending to the strip, as they fall around your monitor. The switch turns the lights off and on. If something needs attention, the panel says what is wrong and how to fix it, and the menu bar icon becomes a warning triangle. Right-click the icon to turn the lights off or quit.
 
 ## Screen Sync
 
 Allow EdgeGlow under **System Settings → Privacy & Security → Screen & System Audio Recording** (called **Screen Recording** on some versions). Quit and reopen EdgeGlow if macOS asks.
 
-Choose the monitor and set the USB corner **as you face the screen**. Leave **Counterclockwise** unchecked for clockwise installations. For a strip that covers only the left, top and right edges, enable **Three sides · no bottom** and select the starting side.
+Choose **Screen**, then pick the monitor if you have more than one. Open **Strip Setup…** and click the corner where the USB cable joins the strip, **as you face the screen**. The dots show the strip’s route and fade towards its far end. Set **Direction from USB** if they run the wrong way. For a strip that covers only the left, top and right edges, choose **3 sides** and click the starting corner.
 
 On a four-sided 92-LED strip starting at the bottom left and running clockwise, the mapping is:
 
@@ -54,58 +60,55 @@ On a four-sided 92-LED strip starting at the bottom left and running clockwise, 
 
 EdgeGlow reads a 192 × 108 image at the display's available rate. It samples a separate region for each LED, smooths changes over time and sends up to 60 updates per second. Adjacent LEDs with identical colours share a command. Actual speed depends on screen changes and USB throughput.
 
-## Manual Colour
+## Colour
 
-<img src="Assets/Manual.png" width="266" alt="The Mac colour wheel with eight preset colours and a brightness slider">
+Choose **Colour** to stop screen capture and set the whole strip to one colour. Drag in the colour field, choose one of eight presets, or use the eyedropper button for the full Mac colour picker. EdgeGlow remembers the mode, colour and brightness across launches.
 
-Choose **Manual Colour…** to stop screen capture and set the whole strip to one colour. Use the Mac colour wheel, choose one of eight presets or adjust brightness. Close the picker to keep the colour. EdgeGlow remembers the mode, colour and brightness across launches.
+Choose **Screen** to follow the display again. Turning the lights off stops capture and patterns, then powers the LEDs off. EdgeGlow retries until the controller accepts the command, and turns the strip off again if you reconnect it while EdgeGlow is off. It also powers the LEDs off when the app quits.
 
-Choose **Screen Sync** to follow the display again. **Turn Off** stops capture and patterns, then powers the LEDs off. EdgeGlow retries until the controller accepts the command, and turns the strip off again if you reconnect it while EdgeGlow is off. It also powers the LEDs off when the app quits.
-
-The lights turn off automatically when all your Mac’s displays sleep or the Mac itself sleeps, in every mode. They come back when a display wakes, unless you chose **Turn Off**.
+The lights turn off automatically when all your Mac’s displays sleep or the Mac itself sleeps, in every mode. They come back when a display wakes, unless you turned the lights off.
 
 ## Patterns
 
-Open **Patterns** in the menu bar. Moving effects use 11 groups across the strip at up to 30 updates per second, so each update fits in one USB message. Screen Sync retains independent control of every LED. Choose **Rainbow Wave** for a moving spectrum, **Breathe** for a gentle fade, or **Light Trail** for a moving point with a fading tail. Breathe and Light Trail use the colour you pick under **Patterns → Choose Colour…**.
+Choose **Pattern** in the panel. Moving effects use 11 groups across the strip at up to 30 updates per second, so each update fits in one USB message. Screen Sync retains independent control of every LED. Choose **Rainbow Wave** for a moving spectrum, **Breathe** for a gentle fade, or **Light Trail** for a moving point with a fading tail. Breathe and Light Trail use the colour you pick below them.
 
 ### Make a custom wave
 
-1. Select **Patterns → Choose Colour…** and pick your first colour.
-2. Click **Patterns → Add Colour to Wave**.
-3. Pick another colour and add it the same way. You can save up to eight colours.
-4. Choose **Patterns → Custom Wave**. EdgeGlow blends between the colours in sequence and loops back to the first.
-5. Select **Slow**, **Medium** or **Fast** for a 12, 6 or 2.5 second cycle. Use **Reverse Motion** to change direction.
+1. Choose **Custom Wave**. It starts with your current colour and its opposite.
+2. Click a colour, then drag in the field to change it.
+3. Use **+** to add up to eight colours, or the bin to remove the selected one. A wave needs at least two.
+4. Select **Slow**, **Medium** or **Fast** for a 12, 6 or 2.5 second cycle. Use **Reverse direction** to run it the other way.
 
-**Clear Wave Colours** resets the palette. With fewer than two colours saved, Custom Wave fades between the current picker colour and black. The pattern, speed, direction and palette persist after you quit. Patterns work without screen capture.
+EdgeGlow blends between the colours in sequence and loops back to the first. The pattern, speed, direction and palette persist after you quit. Patterns work without screen capture.
 
 ## Privacy
 
-Screen Sync processes the selected display in memory. EdgeGlow does not record audio, save screenshots or send screen contents over a network. The strip receives colour commands over USB. Manual mode works without screen recording access. On first launch you can decline the screen recording prompt and select Manual Colour.
+Screen Sync processes the selected display in memory. EdgeGlow does not record audio, save screenshots or send screen contents over a network. The strip receives colour commands over USB. Colour and Pattern work without screen recording access. On first launch you can decline the prompt and choose either.
 
 ## Troubleshooting
 
-- **Check USB or quit SyncLight** — Quit any other light controller, check the USB IDs and reconnect the strip to a data-capable port.
-- **Not responding · replug strip** — The controller has stopped accepting USB commands, so the lights can stay on after Turn Off. Unplug the strip, wait a few seconds and plug it back in.
+- **No light strip found** — Quit any other light controller, check the USB IDs and reconnect the strip to a data-capable port.
+- **The strip stopped responding** — The controller has stopped accepting USB commands, so the lights can stay on after you turn them off. Unplug the strip, wait a few seconds and plug it back in.
 - **Colours appear on the wrong edge** — Check the selected display, starting corner, direction and number of sides. Edge lengths are estimated for a 16:9 display.
 - **Screen access is on but sync does not start** — Quit EdgeGlow, remove its old entry from Screen Recording settings, then reopen the app and approve the new request. A rebuild with a different signature can require fresh approval.
-- **No window appeared** — EdgeGlow lives in the menu bar. Open Manual Colour from there to see the picker.
+- **No window appeared** — EdgeGlow lives in the menu bar. Click its light icon to open the panel.
 
 ## Updates, signing and removal
 
 Run `git pull --ff-only` followed by `./script/build_and_run.sh --verify` to update. Local builds use ad hoc signing by default. To reuse a signing identity already in your Keychain, set `EDGEGLOW_SIGN_IDENTITY` to its name before building.
 
-To uninstall, disable Open at Login, quit EdgeGlow and move EdgeGlow from Applications to the Trash. You can also remove its screen recording permission.
+To uninstall, turn off Open at login, quit EdgeGlow and move EdgeGlow from Applications to the Trash. You can also remove its screen recording permission.
 
 ## Development
 
-Run `./build.sh --check` to test and compile without installing or stopping the running app. The build uses Swift, AppKit, ScreenCaptureKit, IOKit and ServiceManagement. No external package dependencies are required.
+Run `./build.sh --check` to test and compile without installing or stopping the running app. The build uses Swift, AppKit, SwiftUI, ScreenCaptureKit, IOKit and ServiceManagement. No external package dependencies are required.
 
 Optional hardware tests change the lights. Quit EdgeGlow and SyncLight before running them. They assume a 92-LED controller.
 
 ```sh
-swiftc Tests/Manual/main.swift Glow.swift Sample.swift Strip.swift -o /tmp/edge-manual
+swiftc Tests/Manual/main.swift Glow.swift Sample.swift Strip.swift Panel.swift Preview.swift -o /tmp/edge-manual
 /tmp/edge-manual
-swiftc -O Tests/Integration/main.swift Glow.swift Sample.swift Strip.swift -o /tmp/edge-integration
+swiftc -O Tests/Integration/main.swift Glow.swift Sample.swift Strip.swift Panel.swift Preview.swift -o /tmp/edge-integration
 /tmp/edge-integration
 swiftc -O Tests/Speed/main.swift Strip.swift -o /tmp/edge-speed
 /tmp/edge-speed

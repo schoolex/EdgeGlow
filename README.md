@@ -6,6 +6,8 @@
 
 EdgeGlow runs in the menu bar. It talks directly to the strip over USB. It needs no account, cloud service or manufacturer software.
 
+<p align="center"><img src="Assets/Patterns.gif" width="360" alt="The EdgeGlow panel playing Rainbow Wave, Light Trail and Custom Wave around a monitor"></p>
+
 ## Is my strip supported?
 
 Tested with a **Robobloq SyncLight USB HID controller** on a 27-inch, 16:9 display with 92 LEDs and firmware 1.9.6. The controller identifies itself as ROBOBLOQ USBHID with vendor ID `0x1A86` and product ID `0xFE07`.
@@ -14,11 +16,11 @@ To check your strip, open **System Information → USB** and look for those IDs.
 
 ## Download
 
-**[Download EdgeGlow 1.6 for macOS](https://github.com/schoolex/EdgeGlow/releases/download/v1.6/EdgeGlow-1.6-macOS.zip)** · macOS 14+ · Apple silicon and Intel
+**[Download EdgeGlow 1.7 for macOS](https://github.com/schoolex/EdgeGlow/releases/download/v1.7/EdgeGlow-1.7-macOS.zip)** · macOS 14+ · Apple silicon and Intel
 
 Open the ZIP, drag EdgeGlow to Applications, quit Robobloq SyncLight and launch EdgeGlow. Look for its icon in the menu bar. The Intel build has not been tested on an Intel Mac.
 
-This build is ad hoc signed. Apple has not notarized it. If macOS blocks the first launch and you trust the download, use **System Settings → Privacy & Security → Open Anyway**. See the [release notes and checksum](https://github.com/schoolex/EdgeGlow/releases/tag/v1.6).
+This build is ad hoc signed. Apple has not notarized it. If macOS blocks the first launch and you trust the download, use **System Settings → Privacy & Security → Open Anyway**. See the [release notes and checksum](https://github.com/schoolex/EdgeGlow/releases/tag/v1.7).
 
 ## Install from source
 
@@ -60,6 +62,8 @@ On a four-sided 92-LED strip starting at the bottom left and running clockwise, 
 
 EdgeGlow reads a 192 × 108 image at the display's available rate. Each LED takes its colour from the nearest quarter of the screen, favouring bright, vivid areas near the edge, so a video in a window still lights the wall. Changes are smoothed and sent up to 30 times per second. Neighbouring LEDs with similar colours share a command, with up to 24 sections per update, because longer, faster messages can freeze the controller. Actual speed depends on screen changes and USB throughput.
 
+<img src="Assets/Setup.png" width="320" alt="Strip Setup, with the USB corner, sides, direction, display power and login settings">
+
 ## Colour
 
 Choose **Colour** to stop screen capture and set the whole strip to one colour. Drag in the colour field, choose one of eight presets, or use the eyedropper button for the full Mac colour picker. EdgeGlow remembers the mode, colour and brightness across launches.
@@ -67,6 +71,8 @@ Choose **Colour** to stop screen capture and set the whole strip to one colour. 
 Choose **Screen** to follow the display again. Turning the lights off stops capture and patterns, then powers the LEDs off. EdgeGlow retries until the controller accepts the command, and turns the strip off again if you reconnect it while EdgeGlow is off. It also powers the LEDs off when the app quits.
 
 The lights turn off automatically when all your Mac’s displays sleep or the Mac itself sleeps, in every mode. They come back when a display wakes, unless you turned the lights off.
+
+To change this, open **Strip Setup…** and use **Turn off when**. With several displays you can pick one, so the lights go off with your monitor while your laptop stays on. This works when macOS stops seeing the monitor or puts it to sleep; some monitors stay connected after you press their power button, and EdgeGlow cannot tell that they are off. **Never** keeps Colour and Pattern lit while the displays sleep. The lights still go off when the Mac itself sleeps.
 
 ## Patterns
 
@@ -80,6 +86,20 @@ Choose **Pattern** in the panel. Moving effects use 11 groups across the strip a
 4. Select **Slow**, **Medium** or **Fast** for a 12, 6 or 2.5 second cycle. Use **Reverse direction** to run it the other way.
 
 EdgeGlow blends between the colours in sequence and loops back to the first. The pattern, speed, direction and palette persist after you quit. Patterns work without screen capture.
+
+## Schedule
+
+<img src="Assets/Schedule.png" width="320" alt="Three schedules: turn on at 8:00, dim to a warm colour at 21:00 and turn off at 23:00"> <img src="Assets/ScheduleEditor.png" width="320" alt="Editing a schedule: time, days, action, colour and brightness">
+
+Click **Schedule…** in the panel, then **Add Schedule**. Pick a time, the days of the week and what should happen:
+
+- **Turn on** — lights on, with an optional mode, colour and brightness.
+- **Adjust** — change the mode, colour or brightness without turning the lights on or off, such as dimming them at 21:00.
+- **Turn off** — lights off.
+
+Add as many as you need, and use the switch beside each one to pause it. The panel shows what happens next. Changes you make yourself last until the next scheduled time.
+
+Schedules run while EdgeGlow is open, so turn on **Open at login** in Strip Setup. If your Mac was asleep or EdgeGlow was closed at the scheduled time, the change happens when it is back. A schedule does not wake your Mac or light the strip while the displays sleep.
 
 ## Privacy
 
@@ -103,12 +123,14 @@ To uninstall, turn off Open at login, quit EdgeGlow and move EdgeGlow from Appli
 
 Run `./build.sh --check` to test and compile without installing or stopping the running app. The build uses Swift, AppKit, SwiftUI, ScreenCaptureKit, IOKit and ServiceManagement. No external package dependencies are required.
 
+Run `./script/screenshots.sh` to redraw the panel images in this README. It uses a simulated strip and needs `ffmpeg`.
+
 Optional hardware tests change the lights. Quit EdgeGlow and SyncLight before running them. They assume a 92-LED controller.
 
 ```sh
-swiftc Tests/Manual/main.swift Glow.swift Sample.swift Strip.swift Panel.swift Preview.swift -o /tmp/edge-manual
+swiftc Tests/Manual/main.swift Glow.swift Sample.swift Strip.swift Panel.swift Preview.swift Schedule.swift SchedulePage.swift -o /tmp/edge-manual
 /tmp/edge-manual
-swiftc -O Tests/Integration/main.swift Glow.swift Sample.swift Strip.swift Panel.swift Preview.swift -o /tmp/edge-integration
+swiftc -O Tests/Integration/main.swift Glow.swift Sample.swift Strip.swift Panel.swift Preview.swift Schedule.swift SchedulePage.swift -o /tmp/edge-integration
 /tmp/edge-integration
 swiftc -O Tests/Speed/main.swift Strip.swift -o /tmp/edge-speed
 /tmp/edge-speed

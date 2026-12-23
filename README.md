@@ -58,7 +58,7 @@ On a four-sided 92-LED strip starting at the bottom left and running clockwise, 
 | Right | 47–63 | Down |
 | Bottom | 64–92 | Left |
 
-EdgeGlow reads a 192 × 108 image at the display's available rate. It samples a separate region for each LED, smooths changes over time and sends up to 60 updates per second. Adjacent LEDs with identical colours share a command. Actual speed depends on screen changes and USB throughput.
+EdgeGlow reads a 192 × 108 image at the display's available rate. Each LED takes its colour from the nearest quarter of the screen, favouring bright, vivid areas near the edge, so a video in a window still lights the wall. Changes are smoothed and sent up to 30 times per second. Neighbouring LEDs with similar colours share a command, with up to 24 sections per update, because longer, faster messages can freeze the controller. Actual speed depends on screen changes and USB throughput.
 
 ## Colour
 
@@ -70,7 +70,7 @@ The lights turn off automatically when all your Mac’s displays sleep or the Ma
 
 ## Patterns
 
-Choose **Pattern** in the panel. Moving effects use 11 groups across the strip at up to 30 updates per second, so each update fits in one USB message. Screen Sync retains independent control of every LED. Choose **Rainbow Wave** for a moving spectrum, **Breathe** for a gentle fade, or **Light Trail** for a moving point with a fading tail. Breathe and Light Trail use the colour you pick below them.
+Choose **Pattern** in the panel. Moving effects use 11 groups across the strip at up to 30 updates per second, so each update fits in one USB message. Choose **Rainbow Wave** for a moving spectrum, **Breathe** for a gentle fade, or **Light Trail** for a moving point with a fading tail. Breathe and Light Trail use the colour you pick below them.
 
 ### Make a custom wave
 

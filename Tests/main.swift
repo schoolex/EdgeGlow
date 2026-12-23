@@ -42,6 +42,38 @@ for three in [false, true] {
   precondition(solid == [1, 50, 50, 50, 92])
 }
 print("92 independent samples, orientation, brightness, packet and compression passed")
+// A yellow window on a black screen lights the wall. A few bright pixels barely do.
+for (inset, expected) in [(0.0, 200.0...255.01), (0.15, 120.0...255.01), (0.6, 0.0...0.0)] {
+  var screen = [UInt8](repeating: 0, count: 192 * 108 * 4)
+  for y in 0..<108 {
+    for x in 0..<192 {
+      let inside =
+        Double(min(x, 191 - x)) >= inset * 192 && Double(min(y, 107 - y)) >= inset * 108
+      if inside {
+        screen[(y * 192 + x) * 4 + 1] = 240
+        screen[(y * 192 + x) * 4 + 2] = 255
+      }
+    }
+  }
+  let layout = Layout(count: 92, three: false)
+  let colors = layout.ambient(screen, 768)
+  let middle = layout.starts[1] / 2 * 3
+  precondition(expected.contains(colors[middle]) && colors[middle + 2] == 0)
+}
+var specks = [UInt8](repeating: 0, count: 192 * 108 * 4)
+for i in stride(from: 0, to: 192 * 108, by: 50) { for c in 0..<3 { specks[i * 4 + c] = 255 } }
+let dim = Layout(count: 92, three: false).ambient(specks, 768)
+precondition(dim.reduce(0, +) / Double(dim.count) < 40)
+var busy = [UInt8]()
+for i in 0..<92 {
+  let led = UInt8(i + 1)
+  busy += [led, UInt8(i * 2), UInt8(255 - i), 9, led]
+}
+let fitted = limitRanges(busy)
+precondition(fitted.count == 120 && screenPacket(fitted, sequence: 1).count == 128)
+precondition(fitted[0] == 1 && fitted[119] == 92)
+for j in stride(from: 5, to: 120, by: 5) { precondition(fitted[j] == fitted[j - 1] + 1) }
+print("Windowed video, small details and frame size passed")
 for reverse in [false, true] {
   let layout = Layout(count: 92, three: false)
   let labels = (0..<92).flatMap { [Double($0), 0.0, 0.0] }

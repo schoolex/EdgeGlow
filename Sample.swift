@@ -61,6 +61,45 @@ struct Layout {
     return colors
   }
 
+  // Looks a quarter of the way into the screen, so a video in a window or between black bars
+  // still lights the wall. Bright, vivid pixels and those nearest the edge count the most.
+  func ambient(_ p: UnsafePointer<UInt8>, _ stride: Int) -> [Double] {
+    var colors = [Double]()
+    colors.reserveCapacity(3 * count)
+    for (x, y, x2, y2) in regions {
+      let side = y >= 8 && y2 <= 100 && (x == 0 || x == 184) && x2 - x == 8
+      let depth = side ? 48 : 27
+      let xs = !side ? x..<x2 : x == 0 ? 0..<depth : (192 - depth)..<192
+      let ys = side ? y..<y2 : y == 0 ? 0..<depth : (108 - depth)..<108
+      var plain = (0.0, 0.0, 0.0)
+      var vivid = (0.0, 0.0, 0.0)
+      var plainWeight = 0.0
+      var vividWeight = 0.0
+      for j in ys {
+        for i in xs {
+          let a = p + j * stride + i * 4
+          let r = Double(a[2])
+          let g = Double(a[1])
+          let b = Double(a[0])
+          let distance = side ? min(i, 191 - i) : min(j, 107 - j)
+          let near = 1 - 0.7 * Double(distance) / Double(depth)
+          let high = max(r, g, b)
+          let weight = near * (0.002 + high / 255 * (0.25 + (high - min(r, g, b)) / 255))
+          plain = (plain.0 + r * near, plain.1 + g * near, plain.2 + b * near)
+          vivid = (vivid.0 + r * weight, vivid.1 + g * weight, vivid.2 + b * weight)
+          plainWeight += near
+          vividWeight += weight
+        }
+      }
+      let rgb = [vivid.0 / vividWeight, vivid.1 / vividWeight, vivid.2 / vividWeight]
+      // Small details, such as text on a dark page, must not light the whole wall.
+      let limit = 4 * max(plain.0, plain.1, plain.2) / plainWeight
+      let scale = min(1, limit / max(rgb.max()!, 1))
+      colors += rgb.map { $0 * scale }
+    }
+    return colors
+  }
+
   func ranges(_ colors: [Double], corner: Int, reverse: Bool, brightness: Double) -> [UInt8] {
     var data = [UInt8]()
     data.reserveCapacity(5 * count)
@@ -79,6 +118,39 @@ struct Layout {
     }
     return data
   }
+}
+
+// Joins the most similar neighbours until a frame fits in two USB reports. Longer frames sent at
+// full speed can lock up the controller until it is unplugged.
+func limitRanges(_ data: [UInt8], to limit: Int = 24) -> [UInt8] {
+  var parts = stride(from: 0, to: data.count, by: 5).map { Array(data[$0..<($0 + 5)]) }
+  func width(_ p: [UInt8]) -> Double { Double(p[4]) - Double(p[0]) + 1 }
+  while parts.count > limit {
+    var best = 0
+    var least = Double.infinity
+    for i in 0..<(parts.count - 1) {
+      let a = parts[i]
+      let b = parts[i + 1]
+      var difference = 0.0
+      for c in 1...3 { difference += pow(Double(a[c]) - Double(b[c]), 2) }
+      let cost = (difference + 1) * width(a) * width(b) / (width(a) + width(b))
+      if cost < least {
+        least = cost
+        best = i
+      }
+    }
+    let a = parts[best]
+    let b = parts[best + 1]
+    var joined = a
+    for c in 1...3 {
+      let sum = Double(a[c]) * width(a) + Double(b[c]) * width(b)
+      joined[c] = UInt8((sum / (width(a) + width(b))).rounded())
+    }
+    joined[4] = b[4]
+    parts[best] = joined
+    parts.remove(at: best + 1)
+  }
+  return parts.flatMap { $0 }
 }
 
 // Never wait for a second timer tick when a long USB write finishes.

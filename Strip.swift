@@ -138,7 +138,7 @@ func transmit(_ device: IOHIDDevice, _ bytes: [UInt8]) -> Bool {
   retryFrame {
     bytes.withUnsafeBufferPointer { buf in
       for offset in stride(from: 0, to: buf.count, by: 64) {
-        if offset > 0 { usleep(1000) }
+        if offset > 0 { usleep(3000) }  // Let the controller take each report.
         let result = IOHIDDeviceSetReport(
           device, kIOHIDReportTypeOutput, 0, buf.baseAddress! + offset, 64)
         if result != 0 {

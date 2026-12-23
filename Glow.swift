@@ -417,14 +417,14 @@ class Glow: NSObject, NSApplicationDelegate, ObservableObject, SCStreamOutput, S
       layout = Layout(count: strip.count, three: prefs.bool(forKey: "three"))
       previous = []
     }
-    let rgb = layout.sample(ptr.assumingMemoryBound(to: UInt8.self), CVPixelBufferGetBytesPerRow(b))
+    let rgb = layout.ambient(ptr.assumingMemoryBound(to: UInt8.self), CVPixelBufferGetBytesPerRow(b))
     accept(rgb)
   }
 
   func accept(_ rgb: [Double]) {
     captured += 1
     if rgb != target {
-      if previous == target { transitionStart = now - FrameClock.interval }
+      if previous == target { transitionStart = now - outputInterval }
       target = rgb
       output()
     }
@@ -436,7 +436,7 @@ class Glow: NSObject, NSApplicationDelegate, ObservableObject, SCStreamOutput, S
     schedule()
   }
 
-  var outputInterval: Double { pattern == nil ? FrameClock.interval : 1.0 / 30 }
+  let outputInterval = 1.0 / 30
   func schedule() {
     guard !sending, pending == nil, !target.isEmpty, dirty || previous != target else { return }
     let token = generation
@@ -475,9 +475,10 @@ class Glow: NSObject, NSApplicationDelegate, ObservableObject, SCStreamOutput, S
         previous, brightness: prefs.double(forKey: "brightness"),
         reverse: prefs.bool(forKey: "reverse"))
     } else {
-      data = layout.ranges(
-        previous, corner: prefs.integer(forKey: "corner"), reverse: prefs.bool(forKey: "reverse"),
-        brightness: prefs.double(forKey: "brightness"))
+      data = limitRanges(
+        layout.ranges(
+          previous, corner: prefs.integer(forKey: "corner"), reverse: prefs.bool(forKey: "reverse"),
+          brightness: prefs.double(forKey: "brightness")))
     }
     guard data != last || start - lastSuccess >= 1 else {
       schedule()

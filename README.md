@@ -14,11 +14,11 @@ To check your strip, open **System Information → USB** and look for those IDs.
 
 ## Download
 
-**[Download EdgeGlow 1.5 for macOS](https://github.com/schoolex/EdgeGlow/releases/download/v1.5/EdgeGlow-1.5-macOS.zip)** · macOS 14+ · Apple silicon and Intel
+**[Download EdgeGlow 1.6 for macOS](https://github.com/schoolex/EdgeGlow/releases/download/v1.6/EdgeGlow-1.6-macOS.zip)** · macOS 14+ · Apple silicon and Intel
 
 Open the ZIP, drag EdgeGlow to Applications, quit Robobloq SyncLight and launch EdgeGlow. Look for its icon in the menu bar. The Intel build has not been tested on an Intel Mac.
 
-This build is ad hoc signed. Apple has not notarized it. If macOS blocks the first launch and you trust the download, use **System Settings → Privacy & Security → Open Anyway**. See the [release notes and checksum](https://github.com/schoolex/EdgeGlow/releases/tag/v1.5).
+This build is ad hoc signed. Apple has not notarized it. If macOS blocks the first launch and you trust the download, use **System Settings → Privacy & Security → Open Anyway**. See the [release notes and checksum](https://github.com/schoolex/EdgeGlow/releases/tag/v1.6).
 
 ## Install from source
 

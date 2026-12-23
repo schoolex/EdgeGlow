@@ -21,6 +21,7 @@ class Glow: NSObject, NSApplicationDelegate, ObservableObject, SCStreamOutput, S
   var scheduleChecked: Date?
   var scheduleSaved = Date.distantPast
   var shownCount = 0
+  var iconName = ""
   // Sleep notifications act immediately; polling the displays covers any that are missed.
   var sleepNotified = false
   var screensDark = false
@@ -115,6 +116,7 @@ class Glow: NSObject, NSApplicationDelegate, ObservableObject, SCStreamOutput, S
       self, selector: #selector(restart), name: NSApplication.didChangeScreenParametersNotification,
       object: nil)
     timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in self.tick() }
+    timer?.tolerance = 0.2  // Lets macOS wake the processor once for several apps.
     signal(SIGTERM, SIG_IGN)
     let source = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
     source.setEventHandler { NSApp.terminate(nil) }
@@ -381,6 +383,7 @@ class Glow: NSObject, NSApplicationDelegate, ObservableObject, SCStreamOutput, S
       if stream == nil && status != "Starting…" {
         status = "Starting…"
         let token = generation
+        let refresh = selected?.maximumFramesPerSecond ?? 60
         Task { @MainActor in
           do {
             let content = try await SCShareableContent.excludingDesktopWindows(
@@ -395,7 +398,9 @@ class Glow: NSObject, NSApplicationDelegate, ObservableObject, SCStreamOutput, S
             cfg.width = 192
             cfg.height = 108
             cfg.pixelFormat = kCVPixelFormatType_32BGRA
-            cfg.minimumFrameInterval = .zero
+            cfg.minimumFrameInterval = CMTime(
+              seconds: captureInterval(refresh: refresh, output: self.outputInterval),
+              preferredTimescale: 60000)
             cfg.showsCursor = false
             let s = SCStream(
               filter: SCContentFilter(display: display, excludingWindows: []), configuration: cfg,

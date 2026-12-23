@@ -90,6 +90,13 @@ precondition(clock.delay(at: 1.020) == 0 && clock.delay(at: 1.002) > 0.014)
 let half = blend([0], [255], elapsed: 0.010)
 precondition(
   abs(blend(half, [255], elapsed: 0.010)[0] - blend([0], [255], elapsed: 0.020)[0]) < 0.00001)
+// Capture skips refreshes the strip cannot show, but never drops below its 30 updates a second.
+for refresh in [24, 30, 48, 50, 60, 75, 100, 120, 144, 165, 240] {
+  let interval = captureInterval(refresh: refresh, output: 1.0 / 30)
+  let refreshes = max(1, (interval * Double(refresh)).rounded(.up))
+  let rate = Double(refresh) / refreshes
+  precondition(interval >= 0 && rate >= Double(min(refresh, 30)) && rate < 60)
+}
 var attempts = 0
 precondition(
   retryFrame {

@@ -82,10 +82,13 @@ extension Glow: NSPopoverDelegate {
 
   func updateIcon() {
     guard let button = bar.button else { return }
-    let name = notice == nil ? "lightstrip.2" : "exclamationmark.triangle"
-    button.image =
-      NSImage(systemSymbolName: name, accessibilityDescription: "EdgeGlow")
-      ?? NSImage(systemSymbolName: "sun.max", accessibilityDescription: "EdgeGlow")
+    let name = notice == nil ? "light.strip.2" : "exclamationmark.triangle"
+    if name != iconName {  // A new image redraws the menu bar on every display.
+      iconName = name
+      button.image =
+        NSImage(systemSymbolName: name, accessibilityDescription: "EdgeGlow")
+        ?? NSImage(systemSymbolName: "sun.max", accessibilityDescription: "EdgeGlow")
+    }
     button.appearsDisabled = !enabled
     button.toolTip = "EdgeGlow: \(notice?.title ?? headline)"
   }

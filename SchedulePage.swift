@@ -11,6 +11,7 @@ extension Glow {
 
   func setSchedules(_ all: [Schedule]) {
     schedules = all
+    prefs.set(scheduleChecked, forKey: "scheduleChecked")  // Not kept up to date without any.
     do { prefs.set(try JSONEncoder().encode(all), forKey: "schedules") } catch {
       NSLog("EdgeGlow could not save schedules: %@", error.localizedDescription)
     }
@@ -29,7 +30,9 @@ extension Glow {
     let last = min(scheduleChecked ?? time, time)  // The clock may have been set back.
     scheduleChecked = time
     let due = Schedule.due(schedules, after: last, upTo: time)
-    if !due.isEmpty || time.timeIntervalSince(scheduleSaved) >= 60 || time < scheduleSaved {
+    // Without schedules there is nothing to catch up on, so leave the disk alone.
+    let stale = time.timeIntervalSince(scheduleSaved) >= 60 || time < scheduleSaved
+    if !due.isEmpty || (stale && schedules.contains(where: \.active)) {
       scheduleSaved = time
       prefs.set(time, forKey: "scheduleChecked")
     }

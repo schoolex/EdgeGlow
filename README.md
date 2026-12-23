@@ -60,7 +60,7 @@ On a four-sided 92-LED strip starting at the bottom left and running clockwise, 
 | Right | 47–63 | Down |
 | Bottom | 64–92 | Left |
 
-EdgeGlow reads a 192 × 108 image at the display's available rate. Each LED takes its colour from the nearest quarter of the screen, favouring bright, vivid areas near the edge, so a video in a window still lights the wall. Changes are smoothed and sent up to 30 times per second. Neighbouring LEDs with similar colours share a command, with up to 24 sections per update, because longer, faster messages can freeze the controller. Actual speed depends on screen changes and USB throughput.
+EdgeGlow reads a 192 × 108 image at least 30 times per second while the screen is changing. Each LED takes its colour from the nearest quarter of the screen, favouring bright, vivid areas near the edge, so a video in a window still lights the wall. Changes are smoothed and sent up to 30 times per second. Neighbouring LEDs with similar colours share a command, with up to 24 sections per update, because longer, faster messages can freeze the controller. Actual speed depends on screen changes and USB throughput.
 
 <img src="Assets/Setup.png" width="320" alt="Strip Setup, with the USB corner, sides, direction, display power and login settings">
 

@@ -23,9 +23,14 @@ struct Rim {
 }
 
 extension Glow {
+  // Whether the lights change by themselves. A steady colour only changes with a setting.
+  var moving: Bool { enabled && !sleeping && (manual ? pattern != nil : stream != nil) }
+
   // The colours on the wall now, one per edge position, from 0 to 255.
   func wall(_ rim: Rim) -> [Double]? {
     let count = rim.layout.count
+    // A steady colour is drawn once, so skip its fade and show where it ends.
+    let previous = manual && pattern == nil ? target : previous
     guard enabled, !sleeping, previous.count == count * 3 else { return nil }
     guard pattern != nil else { return previous }
     // Patterns run along the strip, so rotate them to the USB corner.
@@ -47,12 +52,13 @@ struct MonitorPreview: View {
   static let screen = CGRect(x: 73, y: 32, width: 150, height: 84.4)
 
   var body: some View {
-    let live = glow.enabled && !setup && glow.popover.isShown
+    let live = glow.moving && !setup && glow.popover.isShown
     TimelineView(
       .animation(minimumInterval: reduceMotion && glow.pattern != nil ? 1 : 1.0 / 30, paused: !live)
     ) { timeline in
-      // Canvas only redraws when a value it uses changes, so hand it the date.
-      Canvas { context, _ in draw(context, at: timeline.date) }
+      // Canvas only redraws when a value it uses changes, so a still screen costs no drawing.
+      let scene = scene(at: timeline.date)
+      Canvas { context, _ in draw(context, scene) }
     }
     .frame(width: Self.size.width, height: Self.size.height)
     .background(Color(red: 0.075, green: 0.078, blue: 0.095))
@@ -62,17 +68,39 @@ struct MonitorPreview: View {
     .accessibilityValue(glow.headline)
   }
 
-  func draw(_ context: GraphicsContext, at date: Date) {
+  // Everything the picture depends on.
+  struct Scene: Equatable {
+    var count: Int
+    var three: Bool
+    var corner: Int
+    var reverse: Bool
+    var brightness: Double
+    var wall: [Double]?
+
+    var rim: Rim {
+      Rim(count: count, three: three, in: MonitorPreview.screen.insetBy(dx: 3, dy: 3))
+    }
+  }
+
+  func scene(at date: Date) -> Scene {
+    var scene = Scene(
+      count: (10...254).contains(glow.strip.count) ? glow.strip.count : 92,
+      three: glow.prefs.bool(forKey: "three"), corner: glow.prefs.integer(forKey: "corner"),
+      reverse: glow.prefs.bool(forKey: "reverse"),
+      brightness: glow.prefs.double(forKey: "brightness"))
+    if !setup { scene.wall = glow.wall(scene.rim) }
+    return scene
+  }
+
+  func draw(_ context: GraphicsContext, _ scene: Scene) {
     let screen = Self.screen
-    let count = (10...254).contains(glow.strip.count) ? glow.strip.count : 92
-    let three = glow.prefs.bool(forKey: "three")
-    let rim = Rim(count: count, three: three, in: screen.insetBy(dx: 3, dy: 3))
+    let rim = scene.rim
 
     if setup {
-      drawPath(context, rim)
-    } else if let wall = glow.wall(rim) {
+      drawPath(context, scene)
+    } else if let wall = scene.wall {
       // Keep dim settings visible: the eye adapts to a dim lamp, a preview does not.
-      let level = 0.35 + 0.65 * glow.prefs.double(forKey: "brightness")
+      let level = 0.35 + 0.65 * scene.brightness
       func light(_ radius: Double, _ blur: Double, _ opacity: Double) {
         context.drawLayer { layer in
           layer.addFilter(.blur(radius: blur))
@@ -108,14 +136,11 @@ struct MonitorPreview: View {
   }
 
   // The strip's route: full strength at the USB end, fading towards the last LED.
-  func drawPath(_ context: GraphicsContext, _ rim: Rim) {
-    let count = rim.layout.count
-    let outer = Rim(
-      count: count, three: rim.layout.three, in: Self.screen.insetBy(dx: -7, dy: -7))
-    let corner = glow.prefs.integer(forKey: "corner")
-    let reverse = glow.prefs.bool(forKey: "reverse")
+  func drawPath(_ context: GraphicsContext, _ scene: Scene) {
+    let count = scene.count
+    let outer = Rim(count: count, three: scene.three, in: Self.screen.insetBy(dx: -7, dy: -7))
     for led in 0..<count {
-      let p = outer.points[outer.position(led: led, corner: corner, reverse: reverse)]
+      let p = outer.points[outer.position(led: led, corner: scene.corner, reverse: scene.reverse)]
       let strength = 1 - 0.85 * Double(led) / Double(count)
       context.fill(
         Path(ellipseIn: CGRect(x: p.x - 1.6, y: p.y - 1.6, width: 3.2, height: 3.2)),

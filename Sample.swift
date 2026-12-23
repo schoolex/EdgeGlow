@@ -166,6 +166,13 @@ struct FrameClock {
   }
 }
 
+// The strip takes 30 updates a second, so skip the display refreshes it could never show. Asks
+// for half a refresh less than the wanted gap, because a frame that is a hair early is dropped.
+func captureInterval(refresh: Int, output: Double) -> Double {
+  let rate = Double(max(refresh, 1))
+  return max(0, (rate * output + 0.001).rounded(.down) - 0.5) / rate
+}
+
 func blend(_ from: [Double], _ to: [Double], elapsed: Double) -> [Double] {
   guard from.count == to.count else { return to }
   let weight = exp(-elapsed / 0.016)

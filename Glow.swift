@@ -1,17 +1,20 @@
 import Cocoa
 import ScreenCaptureKit
 import ServiceManagement
+import SwiftUI
 
-class Glow: NSObject, NSApplicationDelegate, SCStreamOutput, SCStreamDelegate {
+class Glow: NSObject, NSApplicationDelegate, ObservableObject, SCStreamOutput, SCStreamDelegate {
   let strip = Strip()
   let bar = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
   let prefs = UserDefaults.standard
+  let popover = NSPopover()
   var stream: SCStream?
   var generation = 0
   var status = "Connecting…" {
     didSet { if status != oldValue { NSLog("EdgeGlow status %@", status) } }
   }
   var enabled = true
+  var shownCount = 0
   // Sleep notifications act immediately; polling the displays covers any that are missed.
   var sleepNotified = false
   var screensDark = false
@@ -70,10 +73,7 @@ class Glow: NSObject, NSApplicationDelegate, SCStreamOutput, SCStreamDelegate {
       "EdgeGlow login enabled: %@ (status %ld)", login.status == .enabled ? "yes" : "no",
       login.status.rawValue)
     prefs.register(defaults: ["brightness": 0.65, "corner": 3, "speed": 1])
-    bar.button?.image =
-      NSImage(systemSymbolName: "lightstrip.2", accessibilityDescription: "EdgeGlow")
-      ?? NSImage(systemSymbolName: "sun.max", accessibilityDescription: "EdgeGlow")
-    bar.button?.toolTip = "EdgeGlow"
+    installPanel()
     let center = NSWorkspace.shared.notificationCenter
     center.addObserver(
       self, selector: #selector(sleepNow), name: NSWorkspace.screensDidSleepNotification,
@@ -104,7 +104,6 @@ class Glow: NSObject, NSApplicationDelegate, SCStreamOutput, SCStreamDelegate {
     return [c.redComponent * 255, c.greenComponent * 255, c.blueComponent * 255]
   }
   var manual: Bool { prefs.bool(forKey: "manual") }
-  var panelSlider: NSSlider?
   var fixedColor: NSColor {
     let rgb = prefs.array(forKey: "rgb") as? [Double] ?? [1, 0.68, 0.36]
     return NSColor(srgbRed: rgb[0], green: rgb[1], blue: rgb[2], alpha: 1)
@@ -122,204 +121,125 @@ class Glow: NSObject, NSApplicationDelegate, SCStreamOutput, SCStreamDelegate {
   }
 
   @objc func colourChanged(_ sender: NSColorPanel) {
-    guard manual, let c = sender.color.usingColorSpace(.sRGB) else { return }
-    prefs.set([c.redComponent, c.greenComponent, c.blueComponent], forKey: "rgb")
-    displayColor()
+    guard let c = sender.color.usingColorSpace(.sRGB) else { return }
+    setColour([c.redComponent, c.greenComponent, c.blueComponent])
   }
 
-  @objc func preset(_ sender: NSButton) {
-    guard let c = sender.bezelColor else { return }
-    NSColorPanel.shared.color = c
-    colourChanged(NSColorPanel.shared)
-  }
-
-  func showPicker() {
+  func showColourPanel() {
     let panel = NSColorPanel.shared
     panel.showsAlpha = false
     panel.isContinuous = true
-    panel.title = "EdgeGlow · Colour"
+    panel.title = "EdgeGlow Colour"
     panel.mode = .wheel
+    panel.setTarget(nil)
     panel.color = fixedColor
     panel.setTarget(self)
     panel.setAction(#selector(colourChanged(_:)))
-    let accessory = NSView(frame: NSRect(x: 0, y: 0, width: 276, height: 84))
-    let colors: [(String, NSColor)] = [
-      ("Warm white", NSColor(srgbRed: 1, green: 0.68, blue: 0.36, alpha: 1)), ("White", .white),
-      ("Red", .red), ("Orange", .orange), ("Green", .green), ("Cyan", .cyan), ("Blue", .blue),
-      ("Pink", .magenta),
-    ]
-    for (i, pair) in colors.enumerated() {
-      let b = NSButton(title: "", target: self, action: #selector(preset(_:)))
-      b.frame = NSRect(x: 8 + i * 33, y: 48, width: 29, height: 29)
-      b.bezelStyle = .regularSquare
-      b.isBordered = false
-      b.wantsLayer = true
-      b.layer?.backgroundColor = pair.1.cgColor
-      b.layer?.cornerRadius = 14
-      b.layer?.borderColor = NSColor.gray.withAlphaComponent(0.45).cgColor
-      b.layer?.borderWidth = 1
-      b.bezelColor = pair.1
-      b.toolTip = pair.0
-      b.setAccessibilityLabel(pair.0)
-      accessory.addSubview(b)
-    }
-    let label = NSTextField(labelWithString: "Brightness")
-    label.frame = NSRect(x: 10, y: 15, width: 76, height: 18)
-    accessory.addSubview(label)
-    let slider = NSSlider(
-      value: prefs.double(forKey: "brightness"), minValue: 0.01, maxValue: 1, target: self,
-      action: #selector(adjust(_:)))
-    slider.frame = NSRect(x: 92, y: 12, width: 175, height: 24)
-    accessory.addSubview(slider)
-    panelSlider = slider
-    panel.accessoryView = accessory
     NSApp.activate(ignoringOtherApps: true)
     panel.makeKeyAndOrderFront(nil)
   }
-  func menu() {
-    let m = NSMenu()
-    func item(_ title: String, _ tag: Int = -1, _ checked: Bool = false) {
-      let a = m.addItem(
-        withTitle: title, action: tag < 0 ? nil : #selector(choose(_:)), keyEquivalent: "")
-      a.target = self
-      a.tag = tag
-      a.state = checked ? .on : .off
-    }
-    item("EdgeGlow · " + status)
-    if strip.count > 0 { item("\(strip.inches)″ SyncLight · \(strip.count) LEDs") }
-    item("Screen Sync", 5, !manual)
-    item("Manual Colour…", 6, manual && pattern == nil)
-    let patterns = NSMenu(title: "Patterns")
-    let parent = m.addItem(withTitle: "Patterns", action: nil, keyEquivalent: "")
-    parent.submenu = patterns
-    parent.state = pattern == nil ? .off : .on
-    func option(_ title: String, _ tag: Int, _ checked: Bool = false) {
-      let entry = patterns.addItem(
-        withTitle: title, action: #selector(choose(_:)), keyEquivalent: "")
-      entry.target = self
-      entry.tag = tag
-      entry.state = checked ? .on : .off
-    }
-    for effect in Pattern.allCases { option(effect.title, effect.rawValue, pattern == effect) }
-    patterns.addItem(.separator())
-    for (index, title) in ["Slow", "Medium", "Fast"].enumerated() {
-      option(title, 30 + index, prefs.integer(forKey: "speed") == index)
-    }
-    option("Reverse Motion", 33, prefs.bool(forKey: "backwards"))
-    patterns.addItem(.separator())
-    option("Choose Colour…", 34)
-    if palette.count < 8 { option("Add Colour to Wave (\(palette.count)/8)", 35) }
-    if !palette.isEmpty { option("Clear Wave Colours", 36) }
-    if !manual && !CGPreflightScreenCaptureAccess() { item("Allow Screen Recording…", 1) }
-    item(enabled ? "Turn Off" : "Turn On", 0)
-    m.addItem(.separator())
-    if !manual {
-      for (i, s) in NSScreen.screens.enumerated() { item(s.localizedName, 100 + i, s == selected) }
-    }
-    item("Brightness")
-    let slider = NSSlider(
-      value: prefs.double(forKey: "brightness"), minValue: 0.01, maxValue: 1, target: self,
-      action: #selector(adjust(_:)))
-    slider.frame = NSRect(x: 15, y: 3, width: 200, height: 22)
-    let row = NSMenuItem()
-    row.view = NSView(frame: NSRect(x: 0, y: 0, width: 230, height: 28))
-    row.view?.addSubview(slider)
-    m.addItem(row)
-    m.addItem(.separator())
-    if !manual {
-      let three = prefs.bool(forKey: "three")
-      item("Three sides · no bottom", 2, three)
-      if !three {
-        item("USB end as seen from the front")
-        for (i, name) in ["Top left", "Top right", "Bottom right", "Bottom left"].enumerated() {
-          item(name, 10 + i, prefs.integer(forKey: "corner") == i)
-        }
-      }
-      item(three ? "Start at bottom right" : "Counterclockwise", 3, prefs.bool(forKey: "reverse"))
-      m.addItem(.separator())
-    }
-    item("Open at Login", 7, SMAppService.mainApp.status == .enabled)
-    item("Quit EdgeGlow", 4)
-    bar.menu = m
+
+  // MARK: Actions
+
+  // Tells the panel and the menu bar icon that something they show has changed.
+  func changed() {
+    shownCount = strip.count
+    objectWillChange.send()
+    updateIcon()
   }
-  @objc func adjust(_ sender: NSSlider) {
-    prefs.set(sender.doubleValue, forKey: "brightness")
-    if sender !== panelSlider { panelSlider?.doubleValue = sender.doubleValue } else { menu() }
-    output()
+
+  func setEnabled(_ on: Bool) {
+    guard on != enabled else { return }
+    enabled = on
+    if !on { NSColorPanel.shared.orderOut(nil) }
+    restart()
   }
-  @objc func choose(_ a: NSMenuItem) {
-    switch a.tag {
-    case 0:
-      enabled.toggle()
-      if !enabled && manual { NSColorPanel.shared.orderOut(nil) }
-      restart()
-      return
-    case 1:
-      NSWorkspace.shared.open(
-        URL(
-          string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
-    case 2:
-      prefs.set(!prefs.bool(forKey: "three"), forKey: "three")
-      restart()
-      return
-    case 3: prefs.set(!prefs.bool(forKey: "reverse"), forKey: "reverse")
-    case 4: NSApp.terminate(nil)
-    case 5:
-      if manual { NSColorPanel.shared.orderOut(nil) }
-      prefs.removeObject(forKey: "pattern")
-      prefs.set(false, forKey: "manual")
-      enabled = true
-      restart()
-      if !CGPreflightScreenCaptureAccess() { _ = CGRequestScreenCaptureAccess() }
-      return
-    case 6:
-      if !manual || !enabled || pattern != nil {
-        prefs.removeObject(forKey: "pattern")
-        prefs.set(true, forKey: "manual")
-        enabled = true
-        restart()
-      }
-      showPicker()
-      return
-    case 7:
-      let login = SMAppService.mainApp
-      do {
-        if login.status == .enabled {
-          try login.unregister()
-        } else if login.status == .requiresApproval {
-          SMAppService.openSystemSettingsLoginItems()
-        } else {
-          try login.register()
-        }
-      } catch { NSAlert(error: error).runModal() }
-      menu()
-      return
-    case 20...23:
-      prefs.set(a.tag, forKey: "pattern")
-      prefs.set(true, forKey: "manual")
-      enabled = true
-      restart()
-      return
-    case 30...32: prefs.set(a.tag - 30, forKey: "speed")
-    case 33: prefs.set(!prefs.bool(forKey: "backwards"), forKey: "backwards")
-    case 34:
-      if !manual || !enabled {
-        prefs.set(true, forKey: "manual")
-        enabled = true
-        restart()
-      }
-      showPicker()
-      return
-    case 35: prefs.set(Array((palette + [baseRGB]).prefix(8)), forKey: "palette")
-    case 36: prefs.removeObject(forKey: "palette")
-    case 10...13: prefs.set(a.tag - 10, forKey: "corner")
-    default:
-      prefs.set(a.title, forKey: "screen")
-      restart()
+
+  var mode: Mode { !manual ? .screen : pattern == nil ? .colour : .pattern }
+
+  func setMode(_ mode: Mode) {
+    if mode == .pattern {
+      setPattern(Pattern(rawValue: prefs.integer(forKey: "lastPattern")) ?? .rainbow)
       return
     }
+    if mode != .colour { NSColorPanel.shared.orderOut(nil) }
+    prefs.removeObject(forKey: "pattern")
+    prefs.set(mode == .colour, forKey: "manual")
+    enabled = true
+    restart()
+    if mode == .screen && !CGPreflightScreenCaptureAccess() {
+      _ = CGRequestScreenCaptureAccess()
+    }
+  }
+
+  func setPattern(_ pattern: Pattern) {
+    if pattern == .palette { prefs.set(wavePalette, forKey: "palette") }
+    prefs.set(pattern.rawValue, forKey: "pattern")
+    prefs.set(pattern.rawValue, forKey: "lastPattern")
+    prefs.set(true, forKey: "manual")
+    enabled = true
+    restart()
+  }
+
+  // Components run from 0 to 1.
+  func setColour(_ rgb: [Double]) {
+    prefs.set(rgb, forKey: "rgb")
+    if pattern == nil { displayColor() }
+    changed()
+  }
+
+  // A wave needs two colours, so start from the current one and its opposite.
+  var wavePalette: [[Double]] {
+    guard palette.count < 2 else { return palette }
+    let first = palette.first ?? baseRGB
+    let tone = Tone(first.map { $0 / 255 })
+    let second = Tone(hue: (tone.hue + 0.5).truncatingRemainder(dividingBy: 1), saturation: 1)
+    return [first, second.rgb.map { $0 * 255 }]
+  }
+
+  // Components run from 0 to 255.
+  func setPalette(_ colours: [[Double]]) {
+    prefs.set(Array(colours.prefix(8)), forKey: "palette")
+    changed()
+  }
+
+  func setBrightness(_ value: Double) { apply(value, "brightness") }
+
+  // Saves a setting that takes effect on the next frame.
+  func apply(_ value: Any, _ key: String) {
+    prefs.set(value, forKey: key)
     output()
-    menu()
+    changed()
+  }
+
+  func setThreeSides(_ three: Bool) {
+    prefs.set(three, forKey: "three")
+    restart()
+  }
+
+  func setScreen(_ name: String) {
+    prefs.set(name, forKey: "screen")
+    restart()
+  }
+
+  func setLogin(_ on: Bool) {
+    let login = SMAppService.mainApp
+    do {
+      if !on {
+        try login.unregister()
+      } else if login.status == .requiresApproval {
+        SMAppService.openSystemSettingsLoginItems()
+      } else {
+        try login.register()
+      }
+    } catch { NSAlert(error: error).runModal() }
+    changed()
+  }
+
+  func openScreenSettings() {
+    NSWorkspace.shared.open(
+      URL(
+        string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
   }
   @MainActor
   func startIfCurrent(
@@ -412,7 +332,7 @@ class Glow: NSObject, NSApplicationDelegate, SCStreamOutput, SCStreamDelegate {
           options: [.userInitiatedAllowingIdleSystemSleep], reason: "Animating light strip")
       }
       if target.isEmpty { displayColor() }
-      if old != status || bar.menu == nil { menu() }
+      if old != status || strip.count != shownCount { changed() }
       return
     } else if !CGPreflightScreenCaptureAccess() {
       status = "Needs screen access"
@@ -429,7 +349,7 @@ class Glow: NSObject, NSApplicationDelegate, SCStreamOutput, SCStreamDelegate {
             guard token == generation else { return }
             guard let display = content.displays.first(where: { $0.displayID == id }) else {
               self.status = "Display unavailable"
-              self.menu()
+              self.changed()
               return
             }
             let cfg = SCStreamConfiguration()
@@ -456,30 +376,30 @@ class Glow: NSObject, NSApplicationDelegate, SCStreamOutput, SCStreamDelegate {
             self.writes = []
             self.failures = 0
             self.status = "Syncing"
-            self.menu()
+            self.changed()
           } catch {
             if token == generation {
               self.stop()
               self.status = "Capture failed"
-              self.menu()
+              self.changed()
             }
           }
         }
       }
-      if old != status || bar.menu == nil { menu() }
+      if old != status || strip.count != shownCount { changed() }
       return
     } else {
       status = "Display disconnected"
     }
     if stream != nil || !target.isEmpty || old == "Starting…" { stop() }
-    if old != status || bar.menu == nil { menu() }
+    if old != status || strip.count != shownCount { changed() }
   }
   func stream(_ stream: SCStream, didStopWithError error: Error) {
     DispatchQueue.main.async {
       if self.stream === stream {
         self.stop()
         self.status = "Retrying…"
-        self.menu()
+        self.changed()
       }
     }
   }
@@ -585,7 +505,7 @@ class Glow: NSObject, NSApplicationDelegate, SCStreamOutput, SCStreamDelegate {
           self.stop()
           self.strip.count = 0
           self.status = "USB busy"
-          self.menu()
+          self.changed()
         }
       }
     }

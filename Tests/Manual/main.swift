@@ -13,65 +13,43 @@ glow.prefs.removeObject(forKey: "palette")
 glow.strip.connect()
 run(0.5)
 precondition(glow.strip.count == 92)
-let item = NSMenuItem()
-item.tag = 6
-glow.choose(item)
+glow.setMode(.colour)
 run(0.4)
-let picker = NSColorPanel.shared
-let buttons = picker.accessoryView!.subviews.compactMap { $0 as? NSButton }
-precondition(buttons.count == 8)
 for index in [2, 6, 0] {
-  buttons[index].performClick(nil)
+  glow.setColour(ColourPicker.presets[index].1)
   run(0.25)
   print("Preset", index, glow.last)
   precondition(glow.last.count == 5 && glow.last[4] == 92)
   if index == 2 { precondition(glow.last[1] > 150 && glow.last[3] == 0) }
   if index == 6 { precondition(glow.last[3] > 150 && glow.last[1] == 0) }
 }
-let slider = glow.panelSlider!
-slider.doubleValue = 0.35
-glow.adjust(slider)
+glow.setBrightness(0.35)
 run(0.3)
 precondition(glow.last[1] == 89)
 precondition(glow.stream == nil && glow.manual && glow.failures == 0)
-if CommandLine.arguments.contains("--preview"), let v = picker.contentView {
-  let b = v.bitmapImageRepForCachingDisplay(in: v.bounds)!
-  let ctx = NSGraphicsContext(bitmapImageRep: b)!
-  NSGraphicsContext.saveGraphicsState()
-  NSGraphicsContext.current = ctx
-  (v.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-    ? NSColor(white: 0.16, alpha: 1) : .white).setFill()
-  v.bounds.fill()
-  v.displayIgnoringOpacity(v.bounds, in: ctx)
-  NSGraphicsContext.restoreGraphicsState()
-  try! b.representation(using: .png, properties: [:])!.write(
-    to: URL(fileURLWithPath: "/tmp/edge-panel.png"))
+// Selecting a wave without a palette gives it two colours to blend.
+glow.setPattern(.palette)
+precondition(glow.palette.count == 2 && glow.palette[0] != glow.palette[1])
+for tone in [Tone(hue: 0, saturation: 1), Tone(hue: 0.62, saturation: 0.4)] {
+  let back = Tone(tone.rgb)
+  precondition(abs(back.hue - tone.hue) < 0.001 && abs(back.saturation - tone.saturation) < 0.001)
 }
-for index in [2, 6] {
-  buttons[index].performClick(nil)
-  item.tag = 35
-  glow.choose(item)
-}
-precondition(glow.palette.count == 2)
 for effect in Pattern.allCases {
-  item.tag = effect.rawValue
-  glow.choose(item)
+  glow.setPattern(effect)
   run(0.5)
   let first = glow.last
   run(0.45)
   print(effect.title, glow.last.count / 5, "ranges")
   precondition(!first.isEmpty && first != glow.last && glow.failures == 0 && glow.stream == nil)
 }
-item.tag = 6
-glow.choose(item)
+glow.setMode(.colour)
 run(0.25)
 precondition(glow.pattern == nil && glow.last.count == 5)
-item.tag = 0
-glow.choose(item)
+glow.setEnabled(false)
 run(0.3)
 glow.tick()
 precondition(glow.status == "Off" && glow.strip.power.isOff && glow.target.isEmpty)
-glow.choose(item)
+glow.setEnabled(true)
 run(0.3)
 precondition(glow.enabled && !glow.strip.power.isOff && glow.last.count == 5)
 func expectOff(_ off: Bool) {

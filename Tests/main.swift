@@ -145,3 +145,35 @@ for reverse in [true, false] {
   precondition(next == 93)
 }
 print("Single-report pattern coverage passed")
+
+// Schedules use local time. 6 March 2026 is a Friday; clocks go forward on Sunday the 8th.
+var calendar = Calendar(identifier: .gregorian)
+calendar.timeZone = TimeZone(identifier: "America/New_York")!
+func at(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
+  calendar.date(from: DateComponents(year: 2026, month: 3, day: day, hour: hour, minute: minute))!
+}
+let night = Schedule(minutes: 22 * 60, days: Set(2...6), action: .off)
+precondition(night.previous(upTo: at(6, 22), calendar) == at(6, 22))
+precondition(night.previous(upTo: at(6, 21, 59), calendar) == at(5, 22))
+precondition(night.next(after: at(6, 22), calendar) == at(9, 22))
+let weekly = Schedule(minutes: 600, days: [6], action: .on)
+precondition(weekly.next(after: at(6, 10), calendar) == at(13, 10))
+precondition(weekly.previous(upTo: at(13, 9), calendar) == at(6, 10))
+let skipped = Schedule(minutes: 150, days: [1], action: .on)
+let moved = skipped.previous(upTo: at(8, 12), calendar)!
+precondition(moved >= at(8, 3) && moved < at(8, 4))
+let morning = Schedule(minutes: 8 * 60, action: .on, look: .pattern(.trail), brightness: 0.4)
+var paused = night
+paused.active = false
+let all = [morning, night, paused]
+func due(_ from: Date, _ to: Date) -> [Schedule] {
+  Schedule.due(all, after: from, upTo: to, calendar)
+}
+precondition(due(at(6, 21), at(6, 21, 59)).isEmpty && due(at(6, 22), at(6, 23)).isEmpty)
+precondition(due(at(5, 12), at(6, 7)) == [night] && due(at(5, 12), at(6, 12)) == [night, morning])
+precondition(due(at(1, 0), at(6, 23)) == [morning, night])
+precondition(Schedule.upcoming(all, after: at(6, 23), calendar)! == (at(7, 8), morning))
+precondition(Schedule.upcoming([paused], after: at(6, 23), calendar) == nil)
+let stored = try JSONDecoder().decode([Schedule].self, from: JSONEncoder().encode(all))
+precondition(stored == all)
+print("Schedule times, missed changes, clock change and storage passed")

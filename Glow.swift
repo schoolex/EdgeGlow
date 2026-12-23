@@ -13,7 +13,13 @@ class Glow: NSObject, NSApplicationDelegate, ObservableObject, SCStreamOutput, S
   var status = "Connecting…" {
     didSet { if status != oldValue { NSLog("EdgeGlow status %@", status) } }
   }
-  var enabled = true
+  var enabled = true {
+    didSet { if enabled { prefs.removeObject(forKey: "scheduledOff") } }
+  }
+  lazy var schedules = Self.savedSchedules(prefs)
+  var date: () -> Date = { Date() }
+  var scheduleChecked: Date?
+  var scheduleSaved = Date.distantPast
   var shownCount = 0
   // Sleep notifications act immediately; polling the displays covers any that are missed.
   var sleepNotified = false
@@ -24,6 +30,26 @@ class Glow: NSObject, NSApplicationDelegate, ObservableObject, SCStreamOutput, S
     var count: UInt32 = 0
     guard CGGetOnlineDisplayList(16, &ids, &count) == .success else { return false }
     return ids.prefix(Int(count)).allSatisfy { CGDisplayIsAsleep($0) != 0 }
+  }
+  var screenLit: (String) -> Bool = { name in
+    NSScreen.screens.contains {
+      let id = $0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? UInt32
+      return $0.localizedName == name && id.map { CGDisplayIsAsleep($0) == 0 } == true
+    }
+  }
+  // Which display takes the lights with it when it goes off: any name, nil for all of them
+  // together, or empty for none.
+  var offWith: String? { prefs.string(forKey: "offWith") }
+  // Screen Sync has nothing to show without a display, so it always follows them.
+  var ignoresDisplays: Bool { offWith == "" && manual }
+  func displaysDark() -> Bool {
+    if ignoresDisplays { return false }
+    if let name = offWith, name != "", !screenLit(name) { return true }
+    return displaysAsleep()
+  }
+  func setOffWith(_ name: String?) {
+    prefs.set(name, forKey: "offWith")
+    restart()
   }
   var layout = Layout(count: 92, three: false)
   var sending = false
@@ -73,10 +99,11 @@ class Glow: NSObject, NSApplicationDelegate, ObservableObject, SCStreamOutput, S
       "EdgeGlow login enabled: %@ (status %ld)", login.status == .enabled ? "yes" : "no",
       login.status.rawValue)
     prefs.register(defaults: ["brightness": 0.65, "corner": 3, "speed": 1])
+    resumeSchedules()
     installPanel()
     let center = NSWorkspace.shared.notificationCenter
     center.addObserver(
-      self, selector: #selector(sleepNow), name: NSWorkspace.screensDidSleepNotification,
+      self, selector: #selector(screensSlept), name: NSWorkspace.screensDidSleepNotification,
       object: nil)
     center.addObserver(
       self, selector: #selector(wake), name: NSWorkspace.screensDidWakeNotification, object: nil)
@@ -163,8 +190,7 @@ class Glow: NSObject, NSApplicationDelegate, ObservableObject, SCStreamOutput, S
       return
     }
     if mode != .colour { NSColorPanel.shared.orderOut(nil) }
-    prefs.removeObject(forKey: "pattern")
-    prefs.set(mode == .colour, forKey: "manual")
+    choose(mode == .screen ? .screen : .colour)
     enabled = true
     restart()
     if mode == .screen && !CGPreflightScreenCaptureAccess() {
@@ -173,12 +199,21 @@ class Glow: NSObject, NSApplicationDelegate, ObservableObject, SCStreamOutput, S
   }
 
   func setPattern(_ pattern: Pattern) {
+    choose(.pattern(pattern))
+    enabled = true
+    restart()
+  }
+
+  // Saves what to show. It takes effect on the next restart.
+  func choose(_ look: Look) {
+    prefs.set(look != .screen, forKey: "manual")
+    guard case .pattern(let pattern) = look else {
+      prefs.removeObject(forKey: "pattern")
+      return
+    }
     if pattern == .palette { prefs.set(wavePalette, forKey: "palette") }
     prefs.set(pattern.rawValue, forKey: "pattern")
     prefs.set(pattern.rawValue, forKey: "lastPattern")
-    prefs.set(true, forKey: "manual")
-    enabled = true
-    restart()
   }
 
   // Components run from 0 to 1.
@@ -282,6 +317,9 @@ class Glow: NSObject, NSApplicationDelegate, ObservableObject, SCStreamOutput, S
     stop()
     strip.drain()
   }
+  @objc func screensSlept() {
+    if !ignoresDisplays { sleepNow() }
+  }
   @objc func sleepNow() {
     sleepNotified = true
     restart()
@@ -300,7 +338,8 @@ class Glow: NSObject, NSApplicationDelegate, ObservableObject, SCStreamOutput, S
     tick()
   }
   func tick() {
-    let dark = displaysAsleep()
+    runSchedules()
+    let dark = displaysDark()
     if dark != screensDark {
       screensDark = dark
       if !dark { sleepNotified = false }

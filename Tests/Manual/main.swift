@@ -4,6 +4,9 @@ let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 app.finishLaunching()
 let glow = Glow()
+glow.displaysAsleep = { false }
+glow.prefs.removeObject(forKey: "offWith")
+glow.prefs.removeObject(forKey: "schedules")
 glow.prefs.register(defaults: ["brightness": 0.65, "corner": 3])
 glow.prefs.set(0.65, forKey: "brightness")
 glow.prefs.set(false, forKey: "manual")
@@ -76,6 +79,72 @@ glow.systemSleep()
 expectOff(true)
 glow.wake()
 expectOff(false)
+// One monitor going off, and lights that ignore the displays.
+glow.setEnabled(true)
+var lit = true
+glow.screenLit = { _ in lit }
+glow.setOffWith("Monitor")
+expectOff(false)
+lit = false
+expectOff(true)
+lit = true
+expectOff(false)
+glow.setOffWith("")
+glow.displaysAsleep = { true }
+glow.screensSlept()
+expectOff(false)
+glow.systemSleep()
+expectOff(true)
+glow.wake()
+expectOff(false)
+glow.setOffWith(nil)
+expectOff(true)
+glow.displaysAsleep = { false }
+expectOff(false)
+
+// Schedules, with a clock the test controls.
+let midnight = Calendar.current.date(from: DateComponents(year: 2026, month: 3, day: 2))!
+func clock(_ hour: Double) {
+  glow.date = { midnight.addingTimeInterval(hour * 3600) }
+  glow.tick()
+  run(0.3)
+}
+glow.setMode(.colour)
+glow.scheduleChecked = midnight.addingTimeInterval(7 * 3600)
+glow.setSchedules([
+  Schedule(
+    minutes: 480, action: .on, look: .colour, colour: [0, 1, 0], brightness: 0.5),
+  Schedule(minutes: 1260, action: .adjust, brightness: 0.2),
+  Schedule(minutes: 1320, action: .off),
+])
+clock(7.9)
+precondition(glow.last[3] > 0)
+clock(8)
+precondition(glow.last == [1, 0, 128, 0, 92])
+clock(21)
+precondition(glow.last == [1, 0, 51, 0, 92])
+clock(22)
+precondition(!glow.enabled && glow.strip.power.isOff)
+glow.enabled = true  // As after relaunching, when the lights start on.
+glow.prefs.set(true, forKey: "scheduledOff")
+glow.resumeSchedules()
+precondition(!glow.enabled)
+glow.setEnabled(true)  // Turning them on by hand lasts until the next scheduled time.
+clock(23)
+precondition(glow.enabled && !glow.prefs.bool(forKey: "scheduledOff"))
+glow.setEnabled(false)
+clock(24 + 21.5)  // Asleep through the morning and evening changes.
+precondition(glow.enabled && glow.last == [1, 0, 51, 0, 92])
+glow.setEnabled(false)
+clock(48 + 7)
+clock(48 + 21.0)
+precondition(glow.enabled)
+glow.setEnabled(false)
+clock(48 + 21.5)
+glow.setSchedules(Array(glow.schedules[1...1]))
+clock(72 + 21)  // An adjustment leaves the lights off.
+precondition(!glow.enabled && Glow.savedSchedules(glow.prefs) == glow.schedules)
+glow.setSchedules([])
 glow.enabled = false
 glow.stop()
 glow.strip.drain()

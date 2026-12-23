@@ -9,11 +9,11 @@ if [[ -f .local-build ]]; then
 fi
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
-swiftc Tests/main.swift Sample.swift Strip.swift -o "$stage/tests"
+swiftc Tests/main.swift Sample.swift Strip.swift Schedule.swift -o "$stage/tests"
 "$stage/tests"
 app="$stage/EdgeGlow.app"
 mkdir -p "$app/Contents/MacOS" "/Applications"
-swiftc -O main.swift Glow.swift Strip.swift Sample.swift Panel.swift Preview.swift -o "$app/Contents/MacOS/EdgeGlow"
+swiftc -O main.swift Glow.swift Strip.swift Sample.swift Panel.swift Preview.swift Schedule.swift SchedulePage.swift -o "$app/Contents/MacOS/EdgeGlow"
 cp Info.plist "$app/Contents/"
 mkdir -p "$app/Contents/Resources"
 cp Assets/EdgeGlow.icns "$app/Contents/Resources/"

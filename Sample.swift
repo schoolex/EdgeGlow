@@ -175,7 +175,7 @@ func blend(_ from: [Double], _ to: [Double], elapsed: Double) -> [Double] {
   }
 }
 
-enum Pattern: Int, CaseIterable {
+enum Pattern: Int, CaseIterable, Codable {
   case rainbow = 20
   case breathe, trail, palette
   var title: String {

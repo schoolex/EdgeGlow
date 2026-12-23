@@ -94,7 +94,10 @@ extension Glow: NSPopoverDelegate {
 
   var headline: String {
     guard enabled else { return status == "Turning off…" ? "Turning off…" : "Lights off" }
-    if sleeping { return "Lights off while the display sleeps" }
+    if sleeping {
+      if let name = offWith, name != "" { return "Lights off while \(name) is off" }
+      return "Lights off while the display sleeps"
+    }
     switch status {
     case "Syncing": return "Matching your screen"
     case "Manual colour": return "Steady colour"
@@ -148,13 +151,18 @@ extension Glow: NSPopoverDelegate {
 // MARK: Panel
 
 struct Panel: View {
+  enum Page { case main, setup, schedule }
   @ObservedObject var glow: Glow
-  @State var setup = false
+  @State var page = Page.main
   @State var stop = 0
 
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
-      if setup { SetupPage(glow: glow) { setup = false } } else { main }
+      switch page {
+      case .main: main
+      case .setup: SetupPage(glow: glow) { page = .main }
+      case .schedule: SchedulePage(glow: glow) { page = .main }
+      }
     }
     .padding(12)
     .frame(width: 320)
@@ -189,14 +197,18 @@ struct Panel: View {
       case .colour: ColourPicker(rgb: glow.rgb, change: glow.setColour, more: glow.showColourPanel)
       case .pattern: patterns
       }
-      brightness
+      BrightnessSlider(value: glow.prefs.double(forKey: "brightness"), change: glow.setBrightness)
     }
     .disabled(!glow.enabled)
     .opacity(glow.enabled ? 1 : 0.45)
 
     Divider()
-    HStack {
-      Button("Strip Setup…") { setup = true }
+    if let upcoming = glow.upcoming {
+      Label(upcoming, systemImage: "clock").font(.callout).foregroundStyle(.secondary)
+    }
+    HStack(spacing: 14) {
+      Button("Schedule…") { page = .schedule }
+      Button("Strip Setup…") { page = .setup }
       Spacer()
       Button("Quit") { NSApp.terminate(nil) }
     }
@@ -216,21 +228,6 @@ struct Panel: View {
         .labelsHidden().fixedSize()
       }
     }
-  }
-
-  var brightness: some View {
-    let value = glow.prefs.double(forKey: "brightness")
-    return HStack(spacing: 8) {
-      Image(systemName: "sun.min").foregroundStyle(.secondary).accessibilityHidden(true)
-      Slider(value: Binding(get: { value }, set: glow.setBrightness), in: 0.01...1) {
-        Text("Brightness")
-      }
-      .labelsHidden()
-      Image(systemName: "sun.max").foregroundStyle(.secondary).accessibilityHidden(true)
-      Text(value, format: .percent.precision(.fractionLength(0)))
-        .monospacedDigit().foregroundStyle(.secondary).frame(width: 38, alignment: .trailing)
-    }
-    .help("Brightness")
   }
 
   @ViewBuilder var patterns: some View {
@@ -273,6 +270,23 @@ struct Panel: View {
 
 extension Glow {
   var rgb: [Double] { baseRGB.map { $0 / 255 } }
+}
+
+struct BrightnessSlider: View {
+  let value: Double
+  let change: (Double) -> Void
+
+  var body: some View {
+    HStack(spacing: 8) {
+      Image(systemName: "sun.min").foregroundStyle(.secondary).accessibilityHidden(true)
+      Slider(value: Binding(get: { value }, set: change), in: 0.01...1) { Text("Brightness") }
+        .labelsHidden()
+      Image(systemName: "sun.max").foregroundStyle(.secondary).accessibilityHidden(true)
+      Text(value, format: .percent.precision(.fractionLength(0)))
+        .monospacedDigit().foregroundStyle(.secondary).frame(width: 38, alignment: .trailing)
+    }
+    .help("Brightness")
+  }
 }
 
 // A label on the left with its control aligned to the right edge.
@@ -611,6 +625,15 @@ struct SetupPage: View {
       }
     }
     Divider()
+    Row("Turn off when") {
+      Picker("Turn off when", selection: Binding(get: { glow.offWith }, set: glow.setOffWith)) {
+        Text("All displays are off").tag(String?.none)
+        ForEach(displays, id: \.self) { Text("\($0) is off").tag(String?.some($0)) }
+        Text("Never").tag(String?.some(""))
+      }
+      .labelsHidden().frame(maxWidth: 200, alignment: .trailing)
+    }
+    .help("Screen mode always turns off with the display")
     Row("Open at login") {
       Toggle(
         "Open at login",
@@ -618,6 +641,13 @@ struct SetupPage: View {
       )
       .toggleStyle(.switch).controlSize(.small).labelsHidden()
     }
+  }
+
+  // Naming a display only matters with several, but keep a saved choice visible.
+  var displays: [String] {
+    var names = NSScreen.screens.count > 1 ? NSScreen.screens.map(\.localizedName) : []
+    if let name = glow.offWith, name != "" { names.append(name) }
+    return Set(names).sorted()
   }
 
   func corners(_ three: Bool, _ reverse: Bool) -> some View {

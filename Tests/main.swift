@@ -184,3 +184,9 @@ precondition(Schedule.upcoming([paused], after: at(6, 23), calendar) == nil)
 let stored = try JSONDecoder().decode([Schedule].self, from: JSONEncoder().encode(all))
 precondition(stored == all)
 print("Schedule times, missed changes, clock change and storage passed")
+
+precondition([0, 1, 2].map { cycleSeconds(speed: $0) } == [12, 6, 2.5])
+precondition(cycleSeconds(speed: -1) == 12 && cycleSeconds(speed: 9) == 2.5)
+let cycles = stride(from: 0.0, through: 2, by: 0.05).map { cycleSeconds(speed: $0) }
+precondition(zip(cycles, cycles.dropFirst()).allSatisfy { $0 > $1 })
+print("Pattern speed range and saved settings passed")

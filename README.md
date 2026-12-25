@@ -83,7 +83,7 @@ Choose **Pattern** in the panel. Moving effects use 11 groups across the strip a
 1. Choose **Custom Wave**. It starts with your current colour and its opposite.
 2. Click a colour, then drag in the field to change it.
 3. Use **+** to add up to eight colours, or the bin to remove the selected one. A wave needs at least two.
-4. Select **Slow**, **Medium** or **Fast** for a 12, 6 or 2.5 second cycle. Use **Reverse direction** to run it the other way.
+4. Drag the speed slider for a cycle of 12 seconds (**Slow**) to 2.5 seconds (**Fast**). Use **Reverse direction** to run it the other way.
 
 EdgeGlow blends between the colours in sequence and loops back to the first. The pattern, speed, direction and palette persist after you quit. Patterns work without screen capture.
 

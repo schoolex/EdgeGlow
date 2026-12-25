@@ -242,3 +242,10 @@ func patternRanges(_ colors: [Double], brightness: Double, reverse: Bool) -> [UI
   }
   return result
 }
+
+// Seconds per pattern cycle. Speeds 0, 1 and 2 are the original Slow, Medium and Fast, so
+// settings saved before the slider keep their pace.
+func cycleSeconds(speed: Double) -> Double {
+  let s = min(max(speed, 0), 2)
+  return s < 1 ? 12 * pow(0.5, s) : 6 * pow(2.5 / 6, s - 1)
+}

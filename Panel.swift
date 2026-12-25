@@ -245,18 +245,7 @@ struct Panel: View {
     } else if current != .rainbow {
       ColourPicker(rgb: glow.rgb, change: glow.setColour, more: glow.showColourPanel)
     }
-    Row("Speed") {
-      Picker(
-        "Speed",
-        selection: Binding(
-          get: { glow.prefs.integer(forKey: "speed") }, set: { glow.apply($0, "speed") })
-      ) {
-        Text("Slow").tag(0)
-        Text("Medium").tag(1)
-        Text("Fast").tag(2)
-      }
-      .pickerStyle(.segmented).labelsHidden().fixedSize()
-    }
+    SpeedSlider(value: glow.prefs.double(forKey: "speed")) { glow.apply($0, "speed") }
     // Breathe lights the whole strip at once, so it has no direction.
     if current != .breathe {
       Row("Reverse direction") {
@@ -289,6 +278,24 @@ struct BrightnessSlider: View {
         .monospacedDigit().foregroundStyle(.secondary).frame(width: 38, alignment: .trailing)
     }
     .help("Brightness")
+  }
+}
+
+struct SpeedSlider: View {
+  let value: Double
+  let change: (Double) -> Void
+
+  var body: some View {
+    let cycle = String(format: "%.1f s", cycleSeconds(speed: value))
+    HStack(spacing: 8) {
+      Text("Slow").foregroundStyle(.secondary).accessibilityHidden(true)
+      Slider(value: Binding(get: { value }, set: change), in: 0...2) { Text("Speed") }
+        .labelsHidden().accessibilityValue("\(cycle) per cycle")
+      Text("Fast").foregroundStyle(.secondary).accessibilityHidden(true)
+      Text(cycle)
+        .monospacedDigit().foregroundStyle(.secondary).frame(width: 42, alignment: .trailing)
+    }
+    .help("Speed: seconds per cycle")
   }
 }
 

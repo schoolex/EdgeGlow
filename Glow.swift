@@ -540,7 +540,7 @@ class Glow: NSObject, NSApplicationDelegate, ObservableObject, SCStreamOutput, S
     dirty = false
     let dt = min(clock.advance(at: start), start - transitionStart)
     if let pattern, manual {
-      let period = [12.0, 6.0, 2.5][prefs.integer(forKey: "speed")]
+      let period = cycleSeconds(speed: prefs.double(forKey: "speed"))
       phase = (phase + (prefs.bool(forKey: "backwards") ? -dt : dt) / period).truncatingRemainder(
         dividingBy: 1)
       target = pattern.colors(count: layout.count, phase: phase, base: baseRGB, palette: palette)

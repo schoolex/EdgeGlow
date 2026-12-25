@@ -58,6 +58,8 @@ class Glow: NSObject, NSApplicationDelegate, ObservableObject, SCStreamOutput, S
   var pending: DispatchWorkItem?
   var transitionStart = 0.0
   var dirty = false
+  // While capture restarts, the strip keeps its last colours until this time.
+  var holdUntil: Double?
   var lastSuccess = 0.0
   var activity: NSObjectProtocol?
   var termination: DispatchSourceSignal?
@@ -291,22 +293,36 @@ class Glow: NSObject, NSApplicationDelegate, ObservableObject, SCStreamOutput, S
     }
     return true
   }
-  func stop() {
+  func endCapture() {
     generation += 1
     stream?.stopCapture(completionHandler: nil)
     stream = nil
-    target = []
-    previous = []
-    last = []
     pending?.cancel()
     pending = nil
-    clock = FrameClock()
-    dirty = false
     if let activity {
       ProcessInfo.processInfo.endActivity(activity)
       self.activity = nil
     }
     sending = false
+  }
+  // Stops capture but leaves the lights as they are, for up to five seconds.
+  func hold() {
+    guard enabled, !sleeping, !target.isEmpty else {
+      stop()
+      return
+    }
+    endCapture()
+    holdUntil = holdUntil ?? now + 5
+    output()
+  }
+  func stop() {
+    endCapture()
+    holdUntil = nil
+    target = []
+    previous = []
+    last = []
+    clock = FrameClock()
+    dirty = false
     if !enabled || sleeping {
       strip.off()
     } else if strip.count > 0 {
@@ -336,11 +352,11 @@ class Glow: NSObject, NSApplicationDelegate, ObservableObject, SCStreamOutput, S
     sleepNotified = false
     restart()
   }
-  // Displays reconnect several times as they wake, which only matters to Screen Sync.
+  // Displays reconnect several times as they wake. Only Screen Sync has to start again.
   @objc func displaysChanged() {
-    guard manual else {
-      restart()
-      return
+    if !manual {
+      hold()
+      status = "Restarting…"
     }
     tick()
     changed()
@@ -358,9 +374,13 @@ class Glow: NSObject, NSApplicationDelegate, ObservableObject, SCStreamOutput, S
       if !dark { sleepNotified = false }
       stop()
     }
+    if let holdUntil, now >= holdUntil {
+      stop()
+      status = "Restarting…"
+    }
     let old = status
     strip.connect()
-    if stream != nil || (manual && enabled && !sleeping) {
+    if stream != nil || holdUntil != nil || (manual && enabled && !sleeping) {
       report()
       if now - lastSuccess >= 1 { output() }
     }
@@ -434,7 +454,7 @@ class Glow: NSObject, NSApplicationDelegate, ObservableObject, SCStreamOutput, S
             self.changed()
           } catch {
             if token == generation {
-              self.stop()
+              self.hold()
               self.status = "Capture failed"
               self.changed()
             }
@@ -446,13 +466,15 @@ class Glow: NSObject, NSApplicationDelegate, ObservableObject, SCStreamOutput, S
     } else {
       status = "Display disconnected"
     }
-    if stream != nil || !target.isEmpty || old == "Starting…" { stop() }
+    if stream != nil || !target.isEmpty || old == "Starting…" {
+      if status == "Display disconnected" { hold() } else { stop() }
+    }
     if old != status || strip.count != shownCount { changed() }
   }
   func stream(_ stream: SCStream, didStopWithError error: Error) {
     DispatchQueue.main.async {
       if self.stream === stream {
-        self.stop()
+        self.hold()
         self.status = "Retrying…"
         self.changed()
       }
@@ -478,6 +500,7 @@ class Glow: NSObject, NSApplicationDelegate, ObservableObject, SCStreamOutput, S
 
   func accept(_ rgb: [Double]) {
     captured += 1
+    holdUntil = nil
     if rgb != target {
       if previous == target { transitionStart = now - outputInterval }
       target = rgb

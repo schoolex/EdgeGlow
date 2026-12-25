@@ -95,6 +95,28 @@ for pattern in [nil, Pattern.rainbow] {
   }
   precondition(glow.generation == generation && !glow.strip.power.isOff)
 }
+// Screen Sync keeps its colours while capture restarts, but not for long.
+glow.stop()
+glow.choose(.screen)
+glow.layout = Layout(count: 92, three: false)
+glow.accept(Array(repeating: 90, count: 276))
+run(0.2)
+precondition(!glow.last.isEmpty)
+for _ in 0..<4 {
+  glow.hold()
+  run(0.1)
+  precondition(glow.last.count == 5 && glow.holdUntil != nil && !glow.strip.power.isOff)
+}
+glow.accept(Array(repeating: 120, count: 276))
+precondition(glow.holdUntil == nil)
+glow.hold()
+glow.holdUntil = glow.now
+glow.tick()
+precondition(glow.last.isEmpty && glow.target.isEmpty && glow.holdUntil == nil)
+glow.accept(Array(repeating: 90, count: 276))
+glow.sleepNow()  // Sleeping still turns held lights off.
+precondition(glow.target.isEmpty && glow.strip.power.isOff)
+glow.wake()
 glow.setMode(.colour)
 // One monitor going off, and lights that ignore the displays.
 glow.setEnabled(true)

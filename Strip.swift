@@ -102,6 +102,7 @@ final class Strip {
 
   // Setting a section colour also wakes the controller after a power-off.
   func blank() {
+    NSLog("EdgeGlow lights cleared")
     power.wake()
     command(134, [1, 0, 0, 0, 254])
   }

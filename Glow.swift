@@ -113,7 +113,7 @@ class Glow: NSObject, NSApplicationDelegate, ObservableObject, SCStreamOutput, S
     center.addObserver(
       self, selector: #selector(wake), name: NSWorkspace.didWakeNotification, object: nil)
     NotificationCenter.default.addObserver(
-      self, selector: #selector(restart), name: NSApplication.didChangeScreenParametersNotification,
+      self, selector: #selector(displaysChanged), name: NSApplication.didChangeScreenParametersNotification,
       object: nil)
     timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in self.tick() }
     timer?.tolerance = 0.2  // Lets macOS wake the processor once for several apps.
@@ -330,11 +330,22 @@ class Glow: NSObject, NSApplicationDelegate, ObservableObject, SCStreamOutput, S
     sleepNow()
     strip.drain()  // Finish the power-off before macOS suspends USB.
   }
+  // Waking sends several notifications. Restarting blanks the strip, so only the first may do it.
   @objc func wake() {
+    guard sleeping else { return }
     sleepNotified = false
     restart()
   }
-  @objc func restart() {
+  // Displays reconnect several times as they wake, which only matters to Screen Sync.
+  @objc func displaysChanged() {
+    guard manual else {
+      restart()
+      return
+    }
+    tick()
+    changed()
+  }
+  func restart() {
     stop()
     status = "Restarting…"
     tick()

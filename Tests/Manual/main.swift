@@ -79,6 +79,23 @@ glow.systemSleep()
 expectOff(true)
 glow.wake()
 expectOff(false)
+// Later wake notifications and displays reconnecting leave steady lights and patterns alone.
+for pattern in [nil, Pattern.rainbow] {
+  if let pattern { glow.setPattern(pattern) }
+  glow.sleepNow()
+  expectOff(true)
+  glow.wake()
+  expectOff(false)
+  let generation = glow.generation
+  for _ in 0..<4 {
+    glow.wake()
+    glow.displaysChanged()
+    precondition(!glow.last.isEmpty)
+    run(0.1)
+  }
+  precondition(glow.generation == generation && !glow.strip.power.isOff)
+}
+glow.setMode(.colour)
 // One monitor going off, and lights that ignore the displays.
 glow.setEnabled(true)
 var lit = true
